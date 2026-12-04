@@ -1,0 +1,44 @@
+{
+  "scales": [
+    2,
+    4
+  ],
+  "sets": {
+    "DIV2K_train_x2": 800,
+    "DIV2K_train_x4": 800,
+    "DIV2K_val_x2": 100,
+    "Set5_x2": 5,
+    "Set14_x2": 14,
+    "B100_x2": 100,
+    "Urban100_x2": 100,
+    "DIV2K_val_x4": 100,
+    "Set5_x4": 5,
+    "Set14_x4": 14,
+    "B100_x4": 100,
+    "Urban100_x4": 100
+  },
+  "checks": {
+    "official_vs_generated_x2": {
+      "images": 10,
+      "max_abs_diff": 7,
+      "fraction_values_different": 0.14933965377421446
+    },
+    "official_vs_generated_x4": {
+      "images": 10,
+      "max_abs_diff": 8,
+      "fraction_values_different": 0.1042904972181816
+    }
+  },
+  "benchmark_source": "EDSR benchmark.tar (https://cv.snu.ac.kr/research/EDSR/benchmark.tar)",
+  "environment": {
+    "python": "3.11.18",
+    "torch": "2.5.1+cpu",
+    "numpy": "2.4.6",
+    "opencv": "5.1.0",
+    "platform": "Linux-5.4.0-150-generic-x86_64-with-glibc2.27",
+    "cpu": "Intel(R) Core(TM) i7-4910MQ CPU @ 2.90GHz",
+    "torch_threads": 4,
+    "git_commit": "e6c6b3d"
+  },
+  "seconds": 207.3
+}

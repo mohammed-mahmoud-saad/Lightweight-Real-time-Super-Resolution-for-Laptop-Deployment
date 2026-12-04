@@ -1,0 +1,5 @@
+method,set,n,params,psnr,ssim
+Bicubic,Set5,5,0,28.4327,0.81141
+Bicubic,Set14,14,0,26.0926,0.70512
+Bicubic,B100,100,0,25.9577,0.66814
+Bicubic,Urban100,100,0,23.1392,0.65825
