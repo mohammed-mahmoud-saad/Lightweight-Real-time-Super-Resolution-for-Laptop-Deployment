@@ -1,0 +1,281 @@
+\documentclass[11pt]{article}
+
+% ============================================================
+% Milestone 2 -- Progress Report (course template, Section 6.2)
+% Project 16: Lightweight Real-Time Super-Resolution for Edge/Laptop Deployment
+% Build from the report/ folder:
+%   pdflatex m2_progress && bibtex m2_progress && pdflatex m2_progress && pdflatex m2_progress
+% Tables and figures are read from \resdir (written by tools/test.py, compare_published.py,
+% benchmark.py, plot_curves.py, make_figure.py). Until a file exists, a red placeholder
+% is shown, so the report always compiles.
+% ============================================================
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[round]{natbib}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue!50!black, citecolor=blue!50!black, urlcolor=blue!50!black}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage[section]{placeins}   % keep floats inside their own section
+
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+% Generated results. Local build from report/: ../results
+% Overleaf: upload the results/ folder into the project root and change this to: results
+\newcommand{\resdir}{../results}
+\newcommand{\resultfile}[2]{\IfFileExists{#1}{\input{#1}}{\todo{run #2 to generate \texttt{\detokenize{#1}}}}}
+\newcommand{\resultfig}[3]{\IfFileExists{#1}{\includegraphics[width=#2]{#1}}{\todo{run #3}}}
+
+\title{\LARGE Progress Report \\[4pt]
+\large Budgeted EdgeSR: Lightweight Real-Time Super-Resolution for Edge/Laptop Deployment}
+\author{
+  Mohamed Mahmoud Mohamed Saad (2400043) \\ \small Student A -- Data \& Baseline \and
+  Mohamed Mostafa Mahmoud (2400066) \\ \small Student B -- Model \and
+  Bavly Ehab William (2500010) \\ \small Student C -- Evaluation
+}
+\date{Milestone 2 --- \todo{Date} \\{} CSE681 --- Digital Image Processing}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We are building and measuring small super-resolution (SR) networks under a fixed budget on a
+laptop CPU. The data and evaluation pipeline proposed at M1 is now complete and tested. It
+uses the official DIV2K bicubic pairs, checks every image pair, and records the source and
+checksum of every image. Our MATLAB-compatible bicubic, PSNR and SSIM match BasicSR at a
+pinned commit, and measured bicubic results reproduce published values within
+\todo{0.01}\,dB on Set5, B100 and Urban100 at both scales. The catalog baseline, an RGB
+adaptation of FSRCNN, has been trained on DIV2K at $\times4$ \todo{and $\times2$} and
+reaches \todo{X}\,dB on Set5 ($\times4$, $+$\todo{Y}\,dB over bicubic) at
+\todo{Z}\,ms per 720p frame (one CPU thread).
+\todo{Student B: one sentence on the status of the re-parameterizable model (P0/P1) and
+the folding check.}
+\end{abstract}
+
+% ------------------------------------------------------------
+\section{Recap}
+\label{sec:recap}
+We study how much a small learned model can improve bicubic super-resolution while
+remaining practical on a laptop CPU. The proposed model, \emph{Budgeted EdgeSR}, follows the
+training/deployment separation of ECBSR \citep{zhang2021ecbsr}. During training each block
+has parallel $3\times3$, $1\times1$ and identity branches, which are folded into a single
+$3\times3$ convolution for inference. An optional training-only Sobel gradient loss tests
+edge supervision. We compare it with bicubic interpolation \citep{keys1981cubic} (run B0)
+and an RGB adaptation of FSRCNN \citep{dong2016fsrcnn} (run B1). All models are trained
+separately for $\times2$ and $\times4$ on DIV2K \citep{agustsson2017div2k}, with model
+selection on DIV2K validation. Testing uses Set5 \citep{bevilacqua2012set5}, Set14
+\citep{zeyde2010set14}, B100 \citep{martin2001bsd}, Urban100 \citep{huang2015urban100} and
+Manga109 \citep{matsui2017manga109}. Our research questions are unchanged: RQ1 asks whether
+multi-branch training helps at a fixed deployed size, RQ2 whether the gradient loss
+recovers useful detail, and RQ3 which model gives the best quality--latency balance against
+our 33.3\,ms (30\,FPS) target. Changes since M1 are listed in Section~\ref{sec:challenges}.
+
+% ------------------------------------------------------------
+\section{Implementation Status}
+\label{sec:status}
+
+\paragraph{Code base and reproducibility.} All code is in one repository
+(\todo{GitHub URL}) using Python \todo{3.x} and PyTorch \todo{2.x} (CPU build), with exact
+package versions in \texttt{requirements-lock.txt}. Every experiment is defined by a YAML
+configuration with a fixed seed (0) and stores its configuration, software and hardware
+information, training log and per-step metrics. Eighteen unit and regression tests
+(\texttt{pytest}) cover resizing, colour conversion, metrics, models, patch alignment,
+the gradient loss and the pair check.
+
+\paragraph{Data pipeline (Student A).} The pipeline follows M1 Section 3.2.
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \textbf{DIV2K} (training 0001--0800, validation 0801--0900) uses the official HR
+  images and the official bicubic LR images at $\times2$ and $\times4$. For every pair,
+  the HR image mod-cropped to $s$ must be exactly $s$ times the LR size in both
+  dimensions, or preparation stops. All \todo{800 + 100} pairs passed at both scales.
+  \item \textbf{Test sets} are HR-only. Each HR image is mod-cropped from the
+  bottom/right and downscaled with our pinned MATLAB-compatible bicubic (antialiased).
+  This implementation is bit-identical to BasicSR's after 8-bit rounding (unit test).
+  On DIV2K validation it differs from the official LR images by at most
+  \todo{N} grey level(s) (\texttt{manifests/summary.json}).
+  \item \textbf{Provenance.} Per-image manifests record image ID, HR/LR size, LR source
+  (official or generated) and the SHA-256 of the HR file. \texttt{DATA\_SOURCES.md}
+  records the source, access date and usage terms of each dataset. No image is stored in
+  the repository.
+  \item \textbf{Training patches} are random aligned crops of $48\times48$ LR pixels
+  ($96\times96$ / $192\times192$ HR) with identical random flips and $90^\circ$ rotations,
+  read from memory-mapped arrays so the full training set fits a laptop.
+\end{itemize}
+
+\paragraph{Evaluation protocol (Students A and C).} We use the M1 Section 5.4 protocol.
+Network outputs are clamped to $[0,1]$ and converted to the MATLAB-style Y channel on a
+float $[0,255]$ path without 8-bit save/reload. A border of $s$ pixels is shaved, PSNR
+and SSIM are computed per image and averaged per dataset. Our PSNR/SSIM code matches
+the \texttt{calculate\_psnr} and \texttt{calculate\_ssim} functions of BasicSR \citep{wang2022basicsr} at
+commit \texttt{8d56e3a} to $10^{-3}$\,dB and $10^{-5}$ (unit test on real images).
+Latency is model-only, batch 1, FP32 in inference mode, with 1 (primary) and 4 threads,
+50 warm-up and 200 timed forwards in 3 sessions. We report the median and p95 for an LR
+$256\times256$ input and for the 720p deployment target (LR $640\times360$ at $\times2$,
+$320\times180$ at $\times4$). FLOPs are counted for an LR $256\times256$ input, with
+1\,MAC $=$ 2\,FLOPs.
+
+\paragraph{Training configuration.} We use the M1 recipe: Adam (learning rate
+$2\times10^{-4}$, $\beta=(0.9,0.999)$), batch 16, L1 loss, cosine decay to $10^{-6}$.
+Every 5{,}000 steps the model is evaluated on all 100 DIV2K validation images, and the
+checkpoint with the highest validation PSNR is kept. The test sets are never used during
+training. A 2{,}000-step pilot measured \todo{s} s/step on our laptop
+(\todo{CPU model, cores, RAM}). We therefore trained the baselines for \todo{N} steps,
+\todo{h} hours per run.
+
+\subsection{Baseline Reproduction}
+\textbf{B0, bicubic.} Table~\ref{tab:repro} compares our measured bicubic results with the
+values published in ECBSR Table~1 \citep{zhang2021ecbsr}. \todo{Summarise: e.g.\ ``The
+largest difference on Set5, B100 and Urban100 is 0.01\,dB at both scales, which confirms
+that data preparation, colour conversion, border shaving and metrics follow the
+literature.''} \todo{Set14: name the copy used (\texttt{data/benchmark/SOURCE.txt}).
+With the SelfExSR copy the difference is $+0.09$\,dB because that copy differs slightly
+from the usual one. Say so explicitly.}
+
+\textbf{B1, FSRCNN (RGB).} We implemented FSRCNN with $(d,s,m)=(56,12,4)$, PReLU and a
+$9\times9$ transposed convolution. Input and output are adapted to RGB as planned at
+M1, giving 24.7K parameters. It was trained on DIV2K with the recipe above. This RGB
+adaptation has no published counterpart.
+\todo{If you trained the optional Y-only reference (configs/fsrcnn\_y\_x4.yaml): ``To
+check our training pipeline against the literature, we also trained the original
+single-channel FSRCNN (12.8K parameters), which reaches X\,dB on Set5 versus 30.70\,dB
+published (Table~\ref{tab:repro}).'' Explain any gap honestly, e.g.\ fewer steps on CPU
+or DIV2K instead of the original 91-image + General100 training data.}
+
+\begin{table}[h]
+\centering
+\caption{Baseline reproduction: our measurements (float metric path) against the values
+published in ECBSR Table~1. PSNR (dB) / SSIM on Y, border $s$ shaved.}
+\label{tab:repro}
+\small $\times2$\\[2pt]
+\resizebox{0.9\linewidth}{!}{\resultfile{\resdir/x2/reproduction.tex}{tools/compare\_published.py --scale 2}}\\[8pt]
+$\times4$\\[2pt]
+\resizebox{0.9\linewidth}{!}{\resultfile{\resdir/x4/reproduction.tex}{tools/compare\_published.py --scale 4}}
+\end{table}
+
+\subsection{Your Method}
+\todo{Student B: status of Budgeted EdgeSR (C=24, B=4): plain topology P0, multi-branch
+training and folding P1, folding check (max abs difference vs.\ the target of $10^{-5}$),
+first trained checkpoint. What runs end to end and what does not yet. The model plugs into
+the shared repository (\texttt{srlib/models/}), so it uses the same data, training and
+evaluation code as the baselines.}
+
+% ------------------------------------------------------------
+\section{Preliminary Results}
+\label{sec:results}
+
+\begin{table}[h]
+\centering
+\caption{Test results, PSNR (dB) / SSIM on Y, border $s$ shaved, best per column in bold.
+Checkpoints selected on DIV2K validation. Manga109 is pending (Section~\ref{sec:challenges}).}
+\label{tab:main}
+\small $\times2$\\[2pt]
+\resizebox{\linewidth}{!}{\resultfile{\resdir/x2/table.tex}{tools/test.py --scale 2}}\\[8pt]
+$\times4$\\[2pt]
+\resizebox{\linewidth}{!}{\resultfile{\resdir/x4/table.tex}{tools/test.py --scale 4}}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{CPU latency in ms, median / p95, batch 1, FP32, model only, 3 sessions $\times$
+200 runs. Left: LR $256\times256$ input; right: 720p output. GFLOPs for an LR
+$256\times256$ input. Bicubic is our NumPy MATLAB-compatible implementation.}
+\label{tab:eff}
+\resizebox{\linewidth}{!}{\resultfile{\resdir/x4/efficiency.tex}{tools/benchmark.py --scale 4}}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\resultfig{\resdir/x4/figures/training_curves.pdf}{0.62\linewidth}{tools/plot\_curves.py}
+\caption{Validation PSNR on DIV2K-val during training ($\times4$). The circle marks the
+selected checkpoint; the dashed line is bicubic. \todo{one sentence on what the curve
+shows, e.g.\ whether the curve is still rising at the end.}}
+\label{fig:curves}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\resultfig{\resdir/x4/figures/fig_m2.pdf}{\linewidth}{tools/make\_figure.py}
+\caption{\todo{Describe what is actually visible, e.g.\ ``On the window grid of Urban100
+img\_xxx, FSRCNN produces straighter, sharper edges than bicubic but still shows aliasing
+on the finest lines.'' Mention failure cases honestly.}}
+\label{fig:qual}
+\end{figure}
+
+% ------------------------------------------------------------
+\section{Challenges \& Deviations from the M1 Plan}
+\label{sec:challenges}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{No GPU; all training on CPU.} M1 planned full training on a modest GPU
+  ``subject to availability''. No GPU was available, so every run so far was trained on
+  the laptop CPU. We kept the M1 recipe and set the step budget from the measured pilot
+  (\todo{N} steps instead of up to 100{,}000) \todo{if fewer}. Absolute PSNR may therefore
+  be slightly lower than with a longer schedule. Comparisons stay fair because all models
+  share the same budget. Free Colab/Kaggle GPUs remain a fallback for M3 (course policy
+  Sec.~3).
+  \item \textbf{Manga109 pending.} Access requires an approved request (academic e-mail,
+  2--7 days processing). We requested it on \todo{date}. As planned in our risk table, M2
+  results are reported on the other four test sets and Manga109 is marked as missing.
+  \todo{remove if access was granted in time}
+  \item \textbf{Test-set mirror.} M1 named the BasicSR mirror. We used
+  \todo{EDSR benchmark package / SelfExSR repository} (recorded in
+  \texttt{DATA\_SOURCES.md}). One public mirror stores half-size Urban100 images in its
+  $\times2$ folder, so our script takes the full-size images. Set14 differs slightly
+  between mirrors (Section~\ref{sec:status}).
+  \item \textbf{Order of scales.} M1 proposed screening at $\times2$ first. We trained the
+  FSRCNN baseline at \todo{$\times4$ first, because it trains faster on CPU} and
+  \todo{$\times2$ is complete / in progress}.
+  \item \textbf{MAC-matched FSRCNN (B2)} needs the final size of Budgeted EdgeSR, so it is
+  moved to M3. The analytical estimate (Section 4.4 of M1) is 2.08\,GMACs at $\times4$,
+  while FSRCNN (RGB) has \todo{X}\,GMACs for the same LR $256\times256$ input.
+  \item \todo{Any real problem the team hit and how it was solved (environment, memory,
+  slow runs, a bug found by the tests). This section is graded on candour.}
+\end{itemize}
+
+% ------------------------------------------------------------
+\section{Updated Work Breakdown \& MVP Status}
+\label{sec:workbreakdown}
+\textbf{MVP status.} The M1 MVP comprises prepared data, measured bicubic, RGB FSRCNN and
+proposed models at both scales, five-set results, CPU latency and a small demo.
+\todo{e.g.\ ``Data, bicubic (both scales), FSRCNN ($\times4$, $\times2$) and the
+evaluation/latency tooling are complete; the proposed model is at the P0/P1 stage;
+Manga109 is pending.''} This matches the M2 row of our M1 plan: FSRCNN trained, first full
+evaluation at one scale, both scales in progress.
+
+\begin{table}[h]
+\centering
+\caption{Updated milestone task allocation.}
+\label{tab:tasks}
+\begin{tabular}{@{}p{0.12\linewidth}p{0.26\linewidth}p{0.26\linewidth}p{0.26\linewidth}@{}}
+\toprule
+\textbf{Milestone} & \textbf{Student A} & \textbf{Student B} & \textbf{Student C} \\
+\midrule
+M2 (Wk 6) -- completed & Data pipeline with official DIV2K pairs, pair checks, manifests, \texttt{DATA\_SOURCES.md}; bicubic at $\times2$/$\times4$ reproduced; FSRCNN (RGB) trained and evaluated \todo{scales} & \todo{what was done} & \todo{what was done} \\
+M3 (Wk 9) -- planned & Final FSRCNN $\times2$/$\times4$ on all five sets incl.\ Manga109; MAC-matched FSRCNN (B2); data instructions; reproduction check on another member's machine & \todo{task} & \todo{task} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------
+\section{Next Steps}
+\label{sec:next}
+\begin{itemize}[leftmargin=*]
+  \item Week 7: P0/P1 (RQ1) and P2 with $\lambda_g\in\{0.01,0.05\}$ (RQ2) at the same
+  budget and seeds; B2 MAC-matched FSRCNN; Manga109 once access is granted.
+  \item Week 8: complete both scales, repeat the core comparison with three seeds where
+  time allows, freeze checkpoints before testing.
+  \item Week 9: final five-set tables, accuracy--latency Pareto plot (RQ3), demo,
+  reproduction check on another team member's machine, final report and slides.
+  \item \todo{adjust to the team's actual plan}
+\end{itemize}
+
+\paragraph{AI-use disclosure.} Code scaffolding and report drafting were AI-assisted
+(Claude). All experiments were run, checked and reported by the team.
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

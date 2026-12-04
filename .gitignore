@@ -1,0 +1,23 @@
+# datasets: DIV2K is academic-use only -- never commit images
+data/
+# training runs (checkpoints are large); share final model.pth files via a release instead
+experiments/*/last.pth
+experiments/*/last.pth.tmp
+# generated images (tables/figures under results/ ARE committed)
+results/*/images/
+# python / editor
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.synctex.gz

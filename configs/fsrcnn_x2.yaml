@@ -1,0 +1,27 @@
+# Run B1 (M1 Sec. 5.5): FSRCNN, RGB adaptation, (d, s, m) = (56, 12, 4), x2.
+# Recipe = M1 Sec. 5.1: Adam lr 2e-4, betas (0.9, 0.999), batch 16, 48x48 LR patches,
+# L1 loss, cosine decay to 1e-6. Checkpoint selection on DIV2K-val every 5000 steps.
+name: fsrcnn_x2
+model: fsrcnn
+model_args: {d: 56, s: 12, m: 4}
+scale: 2
+color: rgb
+
+data_root: data/prepared
+lr_patch: 48            # HR patch 96x96
+batch_size: 16
+repeat: 20
+
+iters: 100000           # M1: pilot 2000 / screening 20000 / final up to 100000
+lr: 2.0e-4
+betas: [0.9, 0.999]
+lr_min: 1.0e-6
+lambda_g: 0.0           # gradient loss off for the baseline
+
+seed: 0
+threads: 0              # 0 = PyTorch default (all cores)
+workers: 2
+val_every: 5000         # all 100 DIV2K-val images
+val_limit: null
+save_every: 1000
+log_every: 100

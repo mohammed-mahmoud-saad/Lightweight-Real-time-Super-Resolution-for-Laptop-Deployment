@@ -1,0 +1,15 @@
+# Python 3.10 or 3.11. torch 2.5.1 is pinned because its Linux wheels run on older systems such as
+# Ubuntu 18.04 (glibc 2.27); torch 2.9 wheels need glibc 2.28.
+# Install the CPU-only PyTorch build first (avoids ~3 GB of unused CUDA libraries):
+#   pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+# then:
+#   pip install -r requirements.txt
+# After the first successful run, freeze the exact versions you used:
+#   pip freeze > requirements-lock.txt   (commit this file -- graded under reproducibility)
+torch==2.5.1
+numpy>=1.26,<3
+opencv-python-headless>=4.9
+scipy>=1.11
+PyYAML>=6.0
+matplotlib>=3.8
+pytest>=8.0
