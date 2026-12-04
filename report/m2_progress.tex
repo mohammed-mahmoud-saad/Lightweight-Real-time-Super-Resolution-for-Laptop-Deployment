@@ -5,9 +5,9 @@
 % Project 16: Lightweight Real-Time Super-Resolution for Edge/Laptop Deployment
 % Build from the report/ folder:
 %   pdflatex m2_progress && bibtex m2_progress && pdflatex m2_progress && pdflatex m2_progress
-% Tables and figures are read from \resdir (written by tools/test.py, compare_published.py,
-% benchmark.py, plot_curves.py, make_figure.py). Until a file exists, a red placeholder
-% is shown, so the report always compiles.
+% Student A tables/figures are read from \resdir (written by tools/test.py, compare_published.py,
+% benchmark.py, plot_curves.py, make_figure.py); until a file exists a red placeholder is shown.
+% Student B numbers come from reports/m2_student_b/numbers.json (B's pilots), figures in figures/.
 % ============================================================
 \usepackage[margin=1in]{geometry}
 \usepackage[T1]{fontenc}
@@ -21,6 +21,7 @@
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage{caption}
+\usepackage{subcaption}
 \usepackage[section]{placeins}   % keep floats inside their own section
 
 \newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
@@ -44,106 +45,109 @@
 
 \begin{abstract}
 We are building and measuring small super-resolution (SR) networks under a fixed budget on a
-laptop CPU. The data and evaluation pipeline proposed at M1 is now complete and tested. It
-uses the official DIV2K bicubic pairs, checks every image pair, and records the source and
-checksum of every image. Our MATLAB-compatible bicubic, PSNR and SSIM match BasicSR at a
-pinned commit, and measured bicubic results reproduce published values within
-\todo{0.01}\,dB on Set5, B100 and Urban100 at both scales. The catalog baseline, an RGB
-adaptation of FSRCNN, has been trained on DIV2K at $\times4$ \todo{and $\times2$} and
-reaches \todo{X}\,dB on Set5 ($\times4$, $+$\todo{Y}\,dB over bicubic) at
-\todo{Z}\,ms per 720p frame (one CPU thread).
-\todo{Student B: one sentence on the status of the re-parameterizable model (P0/P1) and
-the folding check.}
+laptop CPU. The data and evaluation pipeline proposed at M1 is complete and tested. It uses
+the official DIV2K bicubic pairs, checks every image pair, and records the source and checksum
+of every image. Our MATLAB-compatible bicubic, PSNR and SSIM match BasicSR at a pinned commit,
+and measured bicubic results reproduce published values within \todo{0.01}\,dB on Set5, B100
+and Urban100. The proposed Budgeted EdgeSR (24.2K/32.0K deployed parameters at
+$\times2$/$\times4$) is implemented, and its re-parameterization is verified on trained
+weights ($\max|\Delta|\le3.6\times10^{-7}$). In 2{,}000-step pilots, both the plain (P0) and
+re-parameterized (P1) variants beat bicubic on all 100 DIV2K validation images at $\times2$
+($+0.81$ and $+0.25$\,dB). The plain model is currently ahead, so RQ1 is still open. The RGB
+FSRCNN baseline reaches \todo{X}\,dB on Set5 ($\times4$). All checkpoints were re-evaluated
+with one shared evaluator and timed on one machine. In this matched comparison
+\todo{one sentence from results/x*/matched.md, e.g.\ ``P0 leads on quality at $\times2$''}.
+No model yet meets the 33.3\,ms single-thread target.
 \end{abstract}
 
 % ------------------------------------------------------------
 \section{Recap}
 \label{sec:recap}
-We study how much a small learned model can improve bicubic super-resolution while
-remaining practical on a laptop CPU. The proposed model, \emph{Budgeted EdgeSR}, follows the
+We study how much a small learned model can improve bicubic super-resolution while remaining
+practical on a laptop CPU. The proposed model, \emph{Budgeted EdgeSR}, follows the
 training/deployment separation of ECBSR \citep{zhang2021ecbsr}. During training each block
 has parallel $3\times3$, $1\times1$ and identity branches, which are folded into a single
-$3\times3$ convolution for inference. An optional training-only Sobel gradient loss tests
-edge supervision. We compare it with bicubic interpolation \citep{keys1981cubic} (run B0)
-and an RGB adaptation of FSRCNN \citep{dong2016fsrcnn} (run B1). All models are trained
-separately for $\times2$ and $\times4$ on DIV2K \citep{agustsson2017div2k}, with model
-selection on DIV2K validation. Testing uses Set5 \citep{bevilacqua2012set5}, Set14
+$3\times3$ convolution for inference. An optional training-only Sobel gradient loss tests edge
+supervision. We compare it with bicubic interpolation \citep{keys1981cubic} (run B0) and an
+RGB adaptation of FSRCNN \citep{dong2016fsrcnn} (run B1). All models are trained separately
+for $\times2$ and $\times4$ on DIV2K 0001--0800 with the official bicubic LR images
+\citep{agustsson2017div2k}, model selection uses DIV2K 0801--0900, and the test sets are
+reserved for final evaluation: Set5 \citep{bevilacqua2012set5}, Set14
 \citep{zeyde2010set14}, B100 \citep{martin2001bsd}, Urban100 \citep{huang2015urban100} and
-Manga109 \citep{matsui2017manga109}. Our research questions are unchanged: RQ1 asks whether
-multi-branch training helps at a fixed deployed size, RQ2 whether the gradient loss
-recovers useful detail, and RQ3 which model gives the best quality--latency balance against
-our 33.3\,ms (30\,FPS) target. Changes since M1 are listed in Section~\ref{sec:challenges}.
+Manga109 \citep{matsui2017manga109}. The research questions are unchanged: RQ1 asks whether
+multi-branch training helps at a fixed deployed size, RQ2 whether the gradient loss recovers
+useful detail, and RQ3 which model gives the best quality--latency balance against our
+33.3\,ms (30\,FPS) target. Changes since M1 are listed in Section~\ref{sec:challenges}.
 
 % ------------------------------------------------------------
 \section{Implementation Status}
 \label{sec:status}
 
-\paragraph{Code base and reproducibility.} All code is in one repository
-(\todo{GitHub URL}) using Python \todo{3.x} and PyTorch \todo{2.x} (CPU build), with exact
-package versions in \texttt{requirements-lock.txt}. Every experiment is defined by a YAML
-configuration with a fixed seed (0) and stores its configuration, software and hardware
-information, training log and per-step metrics. Eighteen unit and regression tests
-(\texttt{pytest}) cover resizing, colour conversion, metrics, models, patch alignment,
-the gradient loss and the pair check.
+\paragraph{Code base and reproducibility.} The code is in the team repository
+(\href{https://github.com/mohammed-mahmoud-saad/Lightweight-Real-time-Super-Resolution-for-Laptop-Deployment}{\texttt{github.com/mohammed-mahmoud-saad/Lightweight-Real-time-}\linebreak\texttt{Super-Resolution-for-Laptop-Deployment}})
+\todo{confirm that Student B's \texttt{src/} code and \texttt{reports/} are merged there}.
+Each configuration fixes seed 0, and exact package versions are pinned in
+\texttt{requirements-lock.txt}. Every run stores its configuration, environment, log and
+per-step metrics. Automated tests (\texttt{pytest}) cover the data and evaluation pipeline
+(18 tests: resizing, colour conversion, metrics, patch alignment, pair checks) and the model
+(39 tests: architecture, folding, data alignment, training).
 
 \paragraph{Data pipeline (Student A).} The pipeline follows M1 Section 3.2.
 \begin{itemize}[leftmargin=*,itemsep=1pt]
-  \item \textbf{DIV2K} (training 0001--0800, validation 0801--0900) uses the official HR
-  images and the official bicubic LR images at $\times2$ and $\times4$. For every pair,
-  the HR image mod-cropped to $s$ must be exactly $s$ times the LR size in both
-  dimensions, or preparation stops. All \todo{800 + 100} pairs passed at both scales.
-  \item \textbf{Test sets} are HR-only. Each HR image is mod-cropped from the
-  bottom/right and downscaled with our pinned MATLAB-compatible bicubic (antialiased).
-  This implementation is bit-identical to BasicSR's after 8-bit rounding (unit test).
-  On DIV2K validation it differs from the official LR images by at most
-  \todo{N} grey level(s) (\texttt{manifests/summary.json}).
-  \item \textbf{Provenance.} Per-image manifests record image ID, HR/LR size, LR source
-  (official or generated) and the SHA-256 of the HR file. \texttt{DATA\_SOURCES.md}
-  records the source, access date and usage terms of each dataset. No image is stored in
-  the repository.
-  \item \textbf{Training patches} are random aligned crops of $48\times48$ LR pixels
-  ($96\times96$ / $192\times192$ HR) with identical random flips and $90^\circ$ rotations,
-  read from memory-mapped arrays so the full training set fits a laptop.
+  \item \textbf{DIV2K} uses the official HR images and the official bicubic LR images at
+  $\times2$ and $\times4$. For every pair, the HR image mod-cropped to $s$ must be exactly $s$
+  times the LR size, or preparation stops. All \todo{800 + 100} pairs passed at both scales.
+  \item \textbf{Test sets} are HR-only. Each HR image is mod-cropped from the bottom/right and
+  downscaled with our pinned MATLAB-compatible bicubic (antialiased). This implementation is
+  bit-identical to BasicSR's after 8-bit rounding. On DIV2K validation it differs from the
+  official LR images by at most \todo{N} grey level(s).
+  \item \textbf{Provenance.} Per-image manifests record image ID, HR/LR size, LR source and
+  the SHA-256 of the HR file. \texttt{DATA\_SOURCES.md} records the source, access date and
+  usage terms of each dataset. No image is stored in the repository.
+  \item \textbf{Training patches} are random aligned $48\times48$ LR crops with one of eight
+  identical flips/rotations, read from memory-mapped arrays. Both students' loaders were
+  checked for alignment independently.
 \end{itemize}
 
-\paragraph{Evaluation protocol (Students A and C).} We use the M1 Section 5.4 protocol.
-Network outputs are clamped to $[0,1]$ and converted to the MATLAB-style Y channel on a
-float $[0,255]$ path without 8-bit save/reload. A border of $s$ pixels is shaved, PSNR
-and SSIM are computed per image and averaged per dataset. Our PSNR/SSIM code matches
-the \texttt{calculate\_psnr} and \texttt{calculate\_ssim} functions of BasicSR \citep{wang2022basicsr} at
-commit \texttt{8d56e3a} to $10^{-3}$\,dB and $10^{-5}$ (unit test on real images).
-Latency is model-only, batch 1, FP32 in inference mode, with 1 (primary) and 4 threads,
-50 warm-up and 200 timed forwards in 3 sessions. We report the median and p95 for an LR
-$256\times256$ input and for the 720p deployment target (LR $640\times360$ at $\times2$,
-$320\times180$ at $\times4$). FLOPs are counted for an LR $256\times256$ input, with
-1\,MAC $=$ 2\,FLOPs.
+\paragraph{Evaluation protocol (Student C, with A).} We use the protocol frozen at M1
+(Section 5.4).
+Outputs are clamped to $[0,1]$ and converted to the MATLAB-style Y channel on a float
+$[0,255]$ path without 8-bit save/reload. A border of $s$ pixels is shaved, and PSNR/SSIM are
+averaged per dataset. Our PSNR/SSIM code matches the \texttt{calculate\_psnr} and
+\texttt{calculate\_ssim} functions of BasicSR \citep{wang2022basicsr} at commit
+\texttt{8d56e3a} (unit test on real images). Latency is model-only, batch 1, FP32 in
+inference mode, with 1 (primary) and 4 threads, 50 warm-up and 200 timed runs, reported as
+median and p95 for an LR $256\times256$ input and for the 720p target.
 
-\paragraph{Training configuration.} We use the M1 recipe: Adam (learning rate
-$2\times10^{-4}$, $\beta=(0.9,0.999)$), batch 16, L1 loss, cosine decay to $10^{-6}$.
-Every 5{,}000 steps the model is evaluated on all 100 DIV2K validation images, and the
-checkpoint with the highest validation PSNR is kept. The test sets are never used during
-training. A 2{,}000-step pilot measured \todo{s} s/step on our laptop
-(\todo{CPU model, cores, RAM}). We therefore trained the baselines for \todo{N} steps,
-\todo{h} hours per run.
+\paragraph{Training configuration and hardware.} All learned models use the M1 recipe: Adam
+($2\times10^{-4}$, $\beta=(0.9,0.999)$), batch 16, L1 loss (plus $\lambda_g$ times the Sobel
+loss of M1 eq.~8 for P2), and cosine decay to $10^{-6}$. Two machines are used, each recorded
+with its runs:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \textbf{Student B (proposed model):} Intel Core i7-10750H, NVIDIA GTX 1660 Ti 6\,GB,
+  Windows 10, Python 3.11.9, PyTorch 2.6.0. One step takes about 10\,ms at $\times2$ and
+  16\,ms at $\times4$.
+  \item \textbf{Student A (baselines):} \todo{CPU model, cores, RAM}, no GPU, Ubuntu 18.04,
+  Python 3.11, PyTorch 2.5.1 (CPU). One step takes \todo{s}\,s, so the baselines were trained
+  for \todo{N} steps (\todo{h}\,h per run).
+\end{itemize}
 
 \subsection{Baseline Reproduction}
 \textbf{B0, bicubic.} Table~\ref{tab:repro} compares our measured bicubic results with the
-values published in ECBSR Table~1 \citep{zhang2021ecbsr}. \todo{Summarise: e.g.\ ``The
+values published in ECBSR Table~1 \citep{zhang2021ecbsr}. \todo{Summarise, e.g.\ ``The
 largest difference on Set5, B100 and Urban100 is 0.01\,dB at both scales, which confirms
 that data preparation, colour conversion, border shaving and metrics follow the
-literature.''} \todo{Set14: name the copy used (\texttt{data/benchmark/SOURCE.txt}).
-With the SelfExSR copy the difference is $+0.09$\,dB because that copy differs slightly
-from the usual one. Say so explicitly.}
+literature.''} \todo{Set14: name the copy used (\texttt{data/benchmark/SOURCE.txt}). With
+the SelfExSR copy the difference is $+0.09$\,dB because that copy differs slightly from the
+usual one.}
 
-\textbf{B1, FSRCNN (RGB).} We implemented FSRCNN with $(d,s,m)=(56,12,4)$, PReLU and a
-$9\times9$ transposed convolution. Input and output are adapted to RGB as planned at
-M1, giving 24.7K parameters. It was trained on DIV2K with the recipe above. This RGB
-adaptation has no published counterpart.
-\todo{If you trained the optional Y-only reference (configs/fsrcnn\_y\_x4.yaml): ``To
-check our training pipeline against the literature, we also trained the original
-single-channel FSRCNN (12.8K parameters), which reaches X\,dB on Set5 versus 30.70\,dB
-published (Table~\ref{tab:repro}).'' Explain any gap honestly, e.g.\ fewer steps on CPU
-or DIV2K instead of the original 91-image + General100 training data.}
+\textbf{B1, FSRCNN (RGB).} FSRCNN with $(d,s,m)=(56,12,4)$, PReLU and a $9\times9$
+transposed convolution, with input and output adapted to RGB as planned at M1 (24.7K
+parameters, 3.19\,GFLOPs at LR $256\times256$, $\times4$). It is trained on DIV2K with the
+recipe above. This RGB adaptation has no published counterpart.
+\todo{If the optional Y-only reference was trained: ``As a check of our training pipeline,
+the original single-channel FSRCNN (12.8K parameters) reaches X\,dB on Set5 versus 30.70\,dB
+published (Table~\ref{tab:repro}).'' Explain any gap.}
 
 \begin{table}[h]
 \centering
@@ -156,21 +160,107 @@ $\times4$\\[2pt]
 \resizebox{0.9\linewidth}{!}{\resultfile{\resdir/x4/reproduction.tex}{tools/compare\_published.py --scale 4}}
 \end{table}
 
-\subsection{Your Method}
-\todo{Student B: status of Budgeted EdgeSR (C=24, B=4): plain topology P0, multi-branch
-training and folding P1, folding check (max abs difference vs.\ the target of $10^{-5}$),
-first trained checkpoint. What runs end to end and what does not yet. The model plugs into
-the shared repository (\texttt{srlib/models/}), so it uses the same data, training and
-evaluation code as the baselines.}
+\subsection{Your Method: Budgeted EdgeSR (Student B)}
+The network is implemented as specified in M1 Section~4: a $3\times3$ stem ($3\to24$) with
+PReLU, four RepBlocks at $C=24$, a $3\times3$ head ($24\to3s^2$), pixel shuffle and a bicubic
+skip. The output is clipped to $[0,1]$ only in evaluation. During training each block sums a
+$3\times3$ convolution, a $1\times1$ convolution and the identity before its PReLU. For
+deployment the three branches are folded into one $3\times3$ convolution
+(Figure~\ref{fig:fold}):
+\begin{equation}
+W_{\text{deploy}} = W_3 + \operatorname{pad}_{3\times3}(W_1) + I_{3\times3}, \qquad
+b_{\text{deploy}} = b_3 + b_1 .
+\end{equation}
+The block has no BatchNorm, so no BN fusion is needed. The deployed models match the
+analytical M1 budget exactly (Table~\ref{tab:budget}).
+
+\begin{figure}[h]
+\centering
+\begin{subfigure}{0.49\linewidth}\centering
+\includegraphics[width=\linewidth]{figures/b_reparam_folding.png}
+\caption{Training form (left) and folded inference form (right).}
+\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\centering
+\includegraphics[width=\linewidth]{figures/b_folding_test.png}
+\caption{Folding check on full DIV2K images.}
+\end{subfigure}
+\caption{Re-parameterization of one RepBlock and how its equivalence is verified.}
+\label{fig:fold}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Model size and cost of Budgeted EdgeSR (forward hooks; 1 MAC $=$ 2 FLOPs; LR
+$256\times256$). Deployed parameters equal the M1 estimate, including 120 PReLU parameters.}
+\label{tab:budget}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Scale} & \textbf{Train params} & \textbf{Deployed params} & \textbf{M1 estimate} & \textbf{Conv.\ GFLOPs} \\
+\midrule
+$\times2$ & 26{,}628 & 24{,}228 & 24{,}228 & 3.14 \\
+$\times4$ & 34{,}440 & 32{,}040 & 32{,}040 & 4.16 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Verification.} Folding is checked at three levels against the M1 limit
+$\max|\Delta|<10^{-5}$ (Table~\ref{tab:fold}): random inputs at four sizes (including
+$1\times1$ and odd sizes), full DIV2K images with borders in float64 and float32, and the
+trained pilot weights. All comparisons run without the evaluation clip, so the clip cannot
+hide a difference. Mutation tests show the checks would catch real bugs: placing the
+$1\times1$ weight in a corner tap instead of the centre raises the error to 0.87. A one-batch
+overfitting test (29.06\,$\to$\,32.15\,dB) confirms that model, loss and optimizer train.
+
+\begin{table}[h]
+\centering
+\caption{Folding equivalence: worst $\max|\text{train}-\text{folded}|$ over full DIV2K images
+0801--0805 (training mode, no clip).}
+\label{tab:fold}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Weights} & \textbf{Precision} & $\boldsymbol{\times2}$ & $\boldsymbol{\times4}$ & \textbf{Limit} \\
+\midrule
+Random, std 0.1 (algebra) & float64 & $1.7\times10^{-14}$ & $1.6\times10^{-14}$ & $10^{-10}$ \\
+Random, default init      & float32 & $2.1\times10^{-6}$  & $2.3\times10^{-6}$  & $10^{-5}$ \\
+Trained pilot (P1)        & float32 & $3.6\times10^{-7}$  & $2.4\times10^{-7}$  & $10^{-5}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Matched-Protocol Evaluation (Student C)}
+M1 assigns Student C the common evaluation scripts and the guard against ``apparent PSNR
+gain from protocol drift'': every checkpoint is re-run with one script. The shared evaluator
+(\texttt{tools/test.py}) loads both checkpoint formats, this repository's baselines and
+Student B's \texttt{\{state\_dict, config\}} contract. It applies the same LR images, bicubic
+reference, colour conversion, border shaving and float metric path to every model.
+\texttt{tools/benchmark.py} times all models on one machine with the protocol above.
+\texttt{tools/assemble\_comparison.py} combines quality, size, operations and latency into
+Table~\ref{tab:matched} and Figure~\ref{fig:pareto}.
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \textbf{Bicubic check (M1 Week~3 task).} The MATLAB-compatible resize is
+  bit-identical to BasicSR's, our metrics equal BasicSR's \texttt{calculate\_psnr/ssim}, and
+  the measured B0 values reproduce ECBSR Table~1 (Table~\ref{tab:repro}).
+  \item \textbf{Why one evaluator matters.} PyTorch's bicubic upsampling (cubic coefficient
+  $a=-0.75$), used inside Budgeted EdgeSR as its skip path, differs from the MATLAB bicubic
+  ($a=-0.5$) that defines B0. In our runs, PyTorch bicubic alone scores \todo{X}\,dB on Set5
+  $\times2$ versus \todo{Y}\,dB for B0. Gains measured against one are therefore not
+  comparable with gains against the other, so all final comparisons use B0 as the
+  reference.
+  \item \textbf{Timing machine.} \todo{name the single declared machine: CPU, cores, RAM, OS,
+  PyTorch version}. All latency numbers in Table~\ref{tab:matched} come from this machine.
+\end{itemize}
 
 % ------------------------------------------------------------
 \section{Preliminary Results}
 \label{sec:results}
 
+\paragraph{Baselines on the test sets.} Table~\ref{tab:main} gives the B0/B1 results;
+checkpoints are selected on DIV2K validation.
+
 \begin{table}[h]
 \centering
-\caption{Test results, PSNR (dB) / SSIM on Y, border $s$ shaved, best per column in bold.
-Checkpoints selected on DIV2K validation. Manga109 is pending (Section~\ref{sec:challenges}).}
+\caption{Baselines on the test sets, PSNR (dB) / SSIM on Y, border $s$ shaved, best per
+column in bold. \todo{Manga109 pending, see Section~\ref{sec:challenges}.}}
 \label{tab:main}
 \small $\times2$\\[2pt]
 \resizebox{\linewidth}{!}{\resultfile{\resdir/x2/table.tex}{tools/test.py --scale 2}}\\[8pt]
@@ -178,83 +268,196 @@ $\times4$\\[2pt]
 \resizebox{\linewidth}{!}{\resultfile{\resdir/x4/table.tex}{tools/test.py --scale 4}}
 \end{table}
 
+\paragraph{Proposed model, 2{,}000-step pilots.} All pilot runs complete a full cosine
+schedule with seed 0 but are far from converged, so they are early indicators only.
+Table~\ref{tab:pilot} uses the folded checkpoints with the best quick-validation score
+(DIV2K 0801--0810), evaluated on all 100 validation images. The bicubic reference in this
+table is PyTorch's bicubic upsampling of the official LR images, i.e.\ the model's own skip
+path. It is not identical to the MATLAB-compatible B0 of Table~\ref{tab:main}, so the gains
+here are relative to the skip path.
+
 \begin{table}[h]
 \centering
-\caption{CPU latency in ms, median / p95, batch 1, FP32, model only, 3 sessions $\times$
-200 runs. Left: LR $256\times256$ input; right: 720p output. GFLOPs for an LR
-$256\times256$ input. Bicubic is our NumPy MATLAB-compatible implementation.}
-\label{tab:eff}
-\resizebox{\linewidth}{!}{\resultfile{\resdir/x4/efficiency.tex}{tools/benchmark.py --scale 4}}
+\caption{Pilot quality: mean PSNR-Y (dB) on DIV2K validation 0801--0900 (border $s$ shaved,
+float path). ``Better'' counts images where the model beats the bicubic skip path.}
+\label{tab:pilot}
+\begin{tabular}{@{}lccccl@{}}
+\toprule
+\textbf{Model (2k steps)} & $\boldsymbol{\times2}$ & $\boldsymbol{\Delta}$ & $\boldsymbol{\times4}$ & $\boldsymbol{\Delta}$ & \textbf{Better} \\
+\midrule
+Bicubic (PyTorch skip path) & 32.67 & ---   & 28.23 & ---   & --- \\
+P0 plain                    & 33.48 & +0.81 & ---   & ---   & 100/100 ($\times2$) \\
+P1 re-param.\ + fold        & 32.92 & +0.25 & 28.27 & +0.04 & 100/100 (both) \\
+\bottomrule
+\end{tabular}
 \end{table}
 
 \begin{figure}[h]
 \centering
-\resultfig{\resdir/x4/figures/training_curves.pdf}{0.62\linewidth}{tools/plot\_curves.py}
-\caption{Validation PSNR on DIV2K-val during training ($\times4$). The circle marks the
-selected checkpoint; the dashed line is bicubic. \todo{one sentence on what the curve
-shows, e.g.\ whether the curve is still rising at the end.}}
+\includegraphics[width=\linewidth]{figures/b_pilot_curves.png}
+\caption{Quick-validation PSNR-Y (DIV2K 0801--0810) during the pilots. At $\times2$ the
+plain P0 pulls ahead of P1 after step 500 and ends 0.67\,dB higher on this subset, while P1
+flattens early. At $\times4$, P1 improves only 0.04\,dB over bicubic in 2k steps.}
 \label{fig:curves}
 \end{figure}
 
 \begin{figure}[h]
 \centering
-\resultfig{\resdir/x4/figures/fig_m2.pdf}{\linewidth}{tools/make\_figure.py}
-\caption{\todo{Describe what is actually visible, e.g.\ ``On the window grid of Urban100
-img\_xxx, FSRCNN produces straighter, sharper edges than bicubic but still shows aliasing
-on the finest lines.'' Mention failure cases honestly.}}
+\includegraphics[width=0.72\linewidth]{figures/b_qualitative_x2.png}
+\caption{Bicubic vs.\ P1 (folded) vs.\ HR at $\times2$ on DIV2K validation images. Each crop
+is the most textured $160\times160$ HR window of its image, chosen automatically; PSNR-Y is
+for the full image. P1 sharpens edges slightly (leaf boundaries, rock texture), but fine fur
+(0805) remains blurred: the gains are real but small at this stage.}
 \label{fig:qual}
+\end{figure}
+
+\paragraph{CPU latency.} Table~\ref{tab:cpu} gives B's preliminary single-thread
+measurement on the i7-10750H. Folding reduces latency by 11--30\%, but even the folded model
+is far from the 33.3\,ms target with one thread (8.1\,FPS at $\times4$, 3.2\,FPS at $\times2$
+for 720p). The PyTorch bicubic skip alone costs about 65\,ms at both 720p sizes.
+The official numbers, at 1 and 4 threads over 3 sessions, are in the matched comparison
+below.
+
+\begin{table}[h]
+\centering
+\caption{Preliminary single-thread CPU latency (ms, median / p95; batch 1, FP32, eager mode,
+50 warm-up + 200 timed runs; i7-10750H, PyTorch 2.6.0; pilot models).}
+\label{tab:cpu}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Scale} & \textbf{LR input} & \textbf{Bicubic only} & \textbf{Multi-branch} & \textbf{Folded} \\
+\midrule
+$\times2$ & $256\times256$                 & 19.0 / 20.5 & 95.5 / 132.1  & 71.6 / 88.0 \\
+$\times2$ & $640\times360$ ($\to$720p)     & 64.3 / 69.3 & 362.1 / 500.5 & 308.9 / 339.5 \\
+$\times4$ & $256\times256$                 & 79.8 / 83.9 & 207.7 / 229.8 & 145.5 / 195.0 \\
+$\times4$ & $320\times180$ ($\to$720p)     & 64.9 / 70.6 & 137.7 / 164.4 & 123.1 / 145.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Matched-protocol comparison (Student C).} Table~\ref{tab:matched} re-evaluates
+every available checkpoint (B0, B1, P0, P1) with the shared evaluator on DIV2K validation
+and the test sets. Latency comes from one machine (median / p95, 720p output).
+Figure~\ref{fig:pareto} places each model against the 30\,FPS target (RQ3).
+\todo{2--3 sentences on what the table shows: ranking at each scale, the gap to the 33.3\,ms
+line, and whether the ordering agrees with Student B's pilot table.}
+
+\begin{table}[h]
+\centering
+\caption{Matched-protocol comparison: one evaluator, one bicubic reference (B0), one timing
+machine. PSNR (dB) / SSIM on Y, border $s$ shaved, float path, best PSNR per column in bold;
+latency in ms (median / p95, model only, batch 1, FP32, 720p output). GFLOPs at LR
+$256\times256$.}
+\label{tab:matched}
+\small $\times2$\\[2pt]
+\resizebox{\linewidth}{!}{\resultfile{\resdir/x2/matched.tex}{tools/assemble\_comparison.py --scale 2}}\\[8pt]
+$\times4$\\[2pt]
+\resizebox{\linewidth}{!}{\resultfile{\resdir/x4/matched.tex}{tools/assemble\_comparison.py --scale 4}}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{subfigure}{0.49\linewidth}\centering
+\resultfig{\resdir/x2/figures/quality_latency.pdf}{\linewidth}{tools/assemble\_comparison.py --scale 2}
+\caption{$\times2$}
+\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\centering
+\resultfig{\resdir/x4/figures/quality_latency.pdf}{\linewidth}{tools/assemble\_comparison.py --scale 4}
+\caption{$\times4$}
+\end{subfigure}
+\caption{Quality vs.\ single-thread latency (720p output, log scale) for every model in
+Table~\ref{tab:matched}; the dashed line is the 33.3\,ms (30\,FPS) target.}
+\label{fig:pareto}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\resultfig{\resdir/x4/figures/fig_m2.pdf}{\linewidth}{tools/make\_figure.py}
+\caption{\todo{Baseline qualitative comparison on a test image (bicubic vs.\ FSRCNN); describe
+what is actually visible, including failure cases.}}
+\label{fig:qualA}
 \end{figure}
 
 % ------------------------------------------------------------
 \section{Challenges \& Deviations from the M1 Plan}
 \label{sec:challenges}
-\begin{itemize}[leftmargin=*]
-  \item \textbf{No GPU; all training on CPU.} M1 planned full training on a modest GPU
-  ``subject to availability''. No GPU was available, so every run so far was trained on
-  the laptop CPU. We kept the M1 recipe and set the step budget from the measured pilot
-  (\todo{N} steps instead of up to 100{,}000) \todo{if fewer}. Absolute PSNR may therefore
-  be slightly lower than with a longer schedule. Comparisons stay fair because all models
-  share the same budget. Free Colab/Kaggle GPUs remain a fallback for M3 (course policy
-  Sec.~3).
-  \item \textbf{Manga109 pending.} Access requires an approved request (academic e-mail,
-  2--7 days processing). We requested it on \todo{date}. As planned in our risk table, M2
-  results are reported on the other four test sets and Manga109 is marked as missing.
-  \todo{remove if access was granted in time}
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{P1 trails P0 in the pilots (RQ1).} With an equal 2k-step budget the plain
+  model is 0.56\,dB ahead on the full validation set. Our hypothesis: the identity branch
+  makes each block start near an identity map, and the extra branches share the same
+  learning-rate budget, so 2k steps may be too short for them to pay off. \emph{Next:}
+  P0 vs.\ P1 at 20k steps with three seeds, as M1 planned. If the gap remains, it is
+  reported as a negative result for this restricted block.
+  \item \textbf{Real-time target not met on one thread (RQ3).} This is the ``low FLOPs but
+  slow CPU'' risk from M1: 3.1--11\,GFLOPs is too much for one core, and the PyTorch bicubic
+  skip is a large fixed cost. \emph{Next:} four-thread timing, the FLOP-budget ablation
+  ($C\in\{16,24,32\}\times B\in\{3,4,6\}$), the no-skip run P3, and ONNX Runtime as a
+  stretch goal.
+  \item \textbf{Hardware.} M1 planned full training on a modest GPU ``subject to
+  availability''. Student B's laptop has a GTX 1660 Ti, so the proposed-model runs are much
+  faster than budgeted (about 10--16\,ms per step instead of 0.05--0.20\,s; a 100k-step run
+  takes 20--30\,min). This makes the three-seed repeats and the full ablation affordable.
+  Student A's laptop has no GPU, so the baselines were trained on CPU
+  \todo{or: on Student B's GPU with the shared recipe}. Final latency numbers will be
+  measured on one declared machine only.
+  \item \textbf{Two code deviations were found and fixed before reporting.} The Sobel filters
+  lacked the $1/8$ normalization of M1 eq.~8, and the PSNR path rounded outputs to 8 bits.
+  All numbers in this report use the corrected code. The edge loss uses valid pixels only
+  (no padding), identically for prediction and target as M1 requires, in both training
+  scripts.
+  \item \textbf{Two bicubic implementations.} The MATLAB-compatible bicubic defines LR test
+  images and the B0 baseline. PyTorch bicubic is the model's internal skip path and the
+  reference in the pilot table. For M3, all final numbers (baselines and proposed models)
+  will be produced by one evaluator with the B0 bicubic as reference.
+  \item \textbf{Manga109.} Its images require an approved access request (academic e-mail,
+  2--7 days). \todo{Choose one and delete the other: (a) ``We requested access on DATE;
+  until it is granted, results cover Set5, Set14, B100 and Urban100 (219 images per scale)
+  and Manga109 is reported as missing, as planned in our risk table.'' or (b) ``We dropped
+  Manga109, so the test suite is Set5, Set14, B100 and Urban100, 219 images per scale
+  instead of 328.''}
+  \item \textbf{Data I/O.} The memory-mapped cache was first placed on an external USB disk,
+  where random patch reads took about 1.1\,s per batch. Moving it to an internal SSD with
+  four loader workers brought loading down to 2--7\,ms per step.
   \item \textbf{Test-set mirror.} M1 named the BasicSR mirror. We used
   \todo{EDSR benchmark package / SelfExSR repository} (recorded in
   \texttt{DATA\_SOURCES.md}). One public mirror stores half-size Urban100 images in its
-  $\times2$ folder, so our script takes the full-size images. Set14 differs slightly
-  between mirrors (Section~\ref{sec:status}).
-  \item \textbf{Order of scales.} M1 proposed screening at $\times2$ first. We trained the
-  FSRCNN baseline at \todo{$\times4$ first, because it trains faster on CPU} and
-  \todo{$\times2$ is complete / in progress}.
-  \item \textbf{MAC-matched FSRCNN (B2)} needs the final size of Budgeted EdgeSR, so it is
-  moved to M3. The analytical estimate (Section 4.4 of M1) is 2.08\,GMACs at $\times4$,
-  while FSRCNN (RGB) has \todo{X}\,GMACs for the same LR $256\times256$ input.
-  \item \todo{Any real problem the team hit and how it was solved (environment, memory,
-  slow runs, a bug found by the tests). This section is graded on candour.}
-\end{itemize}
+  $\times2$ folder, so our script takes the full-size images.
+  \item \textbf{MAC-matched FSRCNN (B2)} needs the final size of Budgeted EdgeSR and moves to
+  M3. At LR $256\times256$ and $\times4$, FSRCNN (RGB) has 3.19\,GFLOPs and Budgeted EdgeSR
+  4.16\,GFLOPs.
+  \item \textbf{FLOP counting under PyTorch 2.5.} PyTorch's FLOP counter sees no operations
+  inside \texttt{inference\_mode} in version 2.5 and reported 0\,GFLOPs. The harness now
+  counts under \texttt{no\_grad}. Its count for the $\times2$ architecture equals the
+  analytical M1 value of 3.14\,GFLOPs \todo{confirm on B's real checkpoint}.
+  \item \todo{Any further real problem and how it was solved (Student A).}
+\end{enumerate}
 
 % ------------------------------------------------------------
 \section{Updated Work Breakdown \& MVP Status}
 \label{sec:workbreakdown}
-\textbf{MVP status.} The M1 MVP comprises prepared data, measured bicubic, RGB FSRCNN and
-proposed models at both scales, five-set results, CPU latency and a small demo.
-\todo{e.g.\ ``Data, bicubic (both scales), FSRCNN ($\times4$, $\times2$) and the
-evaluation/latency tooling are complete; the proposed model is at the P0/P1 stage;
-Manga109 is pending.''} This matches the M2 row of our M1 plan: FSRCNN trained, first full
-evaluation at one scale, both scales in progress.
+\textbf{MVP status.} M1 Table~4 lists, for M2: Student A ``FSRCNN trained; first full
+evaluation at one scale, both scales in progress'', Student B ``first trained compact model;
+folding verified'', and Student C ``preliminary matched-protocol quality/runtime comparison; progress
+report''. Student B's commitment is met: trained
+models exist at both scales and folding is verified on random and trained weights. Still
+behind the weekly plan is the 20k-step P0/P1 screening at $\times2$, which at about
+10\,ms/step takes under 15 minutes and does not endanger the MVP. \todo{Student A status:
+e.g.\ ``data, bicubic (both scales) and FSRCNN $\times4$ are complete; FSRCNN $\times2$ is
+in progress.''} Student C's commitment is met with the shared evaluator, the re-evaluation of all
+checkpoints with one script, the matched quality/runtime comparison
+(Table~\ref{tab:matched}) and the assembly of this report.
 
 \begin{table}[h]
 \centering
 \caption{Updated milestone task allocation.}
 \label{tab:tasks}
-\begin{tabular}{@{}p{0.12\linewidth}p{0.26\linewidth}p{0.26\linewidth}p{0.26\linewidth}@{}}
+\small
+\begin{tabular}{@{}p{0.11\linewidth}p{0.28\linewidth}p{0.31\linewidth}p{0.22\linewidth}@{}}
 \toprule
 \textbf{Milestone} & \textbf{Student A} & \textbf{Student B} & \textbf{Student C} \\
 \midrule
-M2 (Wk 6) -- completed & Data pipeline with official DIV2K pairs, pair checks, manifests, \texttt{DATA\_SOURCES.md}; bicubic at $\times2$/$\times4$ reproduced; FSRCNN (RGB) trained and evaluated \todo{scales} & \todo{what was done} & \todo{what was done} \\
-M3 (Wk 9) -- planned & Final FSRCNN $\times2$/$\times4$ on all five sets incl.\ Manga109; MAC-matched FSRCNN (B2); data instructions; reproduction check on another member's machine & \todo{task} & \todo{task} \\
+M2 (Wk 6) -- completed & Data pipeline with official DIV2K pairs, pair checks, manifests, \texttt{DATA\_SOURCES.md}; bicubic $\times2$/$\times4$ reproduced; FSRCNN (RGB) trained and evaluated \todo{scales} & Model and folding with tests; aligned patch loader; reproducible training script (resume, PSNR-Y, folded checkpoints); pilots P0/P1 $\times2$ and P1 $\times4$; folding verified on trained weights; preliminary single-thread CPU latency & Shared evaluator for both checkpoint formats; bicubic check vs.\ BasicSR and ECBSR; all checkpoints re-run with one script; matched quality/runtime comparison and quality--latency plot; report assembly \\
+M3 (Wk 9) -- planned & Final FSRCNN $\times2$/$\times4$ on all test sets; MAC-matched FSRCNN (B2); data instructions; reproduction check on a teammate's machine & P0/P1/P2 at 20k (3 seeds), then 100k at $\times2$/$\times4$; $\lambda_g$ sweep; P3 (no skip); FLOP-budget ablation; frozen checkpoints to C; FP32 export and demo (ONNX stretch) & Complete five-set tables at both scales; seed statistics; final quality/runtime plots on the declared machine; end-to-end latency; final report \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -263,13 +466,14 @@ M3 (Wk 9) -- planned & Final FSRCNN $\times2$/$\times4$ on all five sets incl.\ 
 \section{Next Steps}
 \label{sec:next}
 \begin{itemize}[leftmargin=*]
-  \item Week 7: P0/P1 (RQ1) and P2 with $\lambda_g\in\{0.01,0.05\}$ (RQ2) at the same
-  budget and seeds; B2 MAC-matched FSRCNN; Manga109 once access is granted.
-  \item Week 8: complete both scales, repeat the core comparison with three seeds where
-  time allows, freeze checkpoints before testing.
-  \item Week 9: final five-set tables, accuracy--latency Pareto plot (RQ3), demo,
-  reproduction check on another team member's machine, final report and slides.
-  \item \todo{adjust to the team's actual plan}
+  \item \textbf{Week 7:} P0 vs.\ P1 at $\times2$, 20k steps, 3 seeds (RQ1); if P1 still
+  trails, a longer schedule before concluding. Then the $\lambda_g\in\{0,0.01,0.05\}$ sweep
+  for P2 (RQ2). FSRCNN at both scales; first 20k checkpoints handed to Student C.
+  \item \textbf{Week 8:} final runs (up to 100k steps) at both scales; P3; FLOP-budget
+  ablation with four-thread timing (RQ3); B2 MAC-matched FSRCNN; all final numbers from one
+  evaluator; checkpoints frozen before any test-set evaluation.
+  \item \textbf{Week 9:} five-set tables, accuracy--latency Pareto plot, folded FP32 export
+  and demo, reproduction check on a teammate's machine, final report and slides.
 \end{itemize}
 
 \paragraph{AI-use disclosure.} Code scaffolding and report drafting were AI-assisted

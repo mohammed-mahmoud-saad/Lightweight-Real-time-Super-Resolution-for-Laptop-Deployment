@@ -69,7 +69,8 @@ def lr_at(it: int, cfg: dict) -> float:
 
 class GradientLoss(torch.nn.Module):
     """M1 eq. (8): 1/2 sum_{d in x,y} mean|S_d * y_pred - S_d * y|, Sobel normalised by 8,
-    applied per channel, identical zero-padding for prediction and target."""
+    applied per channel on valid pixels only (no padding), identically for prediction and
+    target -- the same boundary handling as Student B's training code."""
 
     def __init__(self, channels: int):
         super().__init__()
@@ -79,8 +80,8 @@ class GradientLoss(torch.nn.Module):
         self.c = channels
 
     def forward(self, pred, target):
-        gp = F.conv2d(pred, self.k, padding=1, groups=self.c)
-        gt = F.conv2d(target, self.k, padding=1, groups=self.c)
+        gp = F.conv2d(pred, self.k, groups=self.c)        # valid region, no padding
+        gt = F.conv2d(target, self.k, groups=self.c)
         return (gp - gt).abs().mean()          # mean over x and y maps = 1/2 * sum of means
 
 

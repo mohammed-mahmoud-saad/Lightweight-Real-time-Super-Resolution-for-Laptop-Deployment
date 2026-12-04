@@ -130,9 +130,8 @@ def test_gradient_loss_zero_for_identical_and_positive_otherwise():
     x = torch.rand(2, 3, 16, 16)
     assert gl(x, x).item() == 0.0
     assert gl(x, x.flip(-1)).item() > 0.0
-    # a constant shift changes gradients only at the zero-padded border (same handling for
-    # prediction and target, M1 eq. 8), so it costs far less than a real structural change
-    assert gl(x, x + 0.3).item() < 0.2 * gl(x, x.flip(-1)).item()
+    # valid-region Sobel (no padding): a constant shift has exactly zero gradient difference
+    assert gl(x, x + 0.3).item() == pytest.approx(0.0, abs=1e-6)
 
 
 def test_pair_check_rejects_wrong_scale(tmp_path):

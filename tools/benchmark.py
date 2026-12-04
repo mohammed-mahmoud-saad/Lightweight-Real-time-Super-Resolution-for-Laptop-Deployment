@@ -72,7 +72,9 @@ def main():
         ch = 3 if color == "rgb" else 1
         gmacs = 0.0
         if model is not None:
-            with torch.inference_mode(), FlopCounterMode(display=False) as fc:
+            # no_grad (not inference_mode): in PyTorch 2.5 FlopCounterMode sees no ops
+            # inside inference_mode and would report 0 FLOPs
+            with torch.no_grad(), FlopCounterMode(display=False) as fc:
                 model(torch.rand(1, ch, 256, 256))
             gmacs = fc.get_total_flops() / 2e9
         for size_name, (h, w) in sizes.items():

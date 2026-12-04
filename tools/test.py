@@ -34,16 +34,47 @@ PRETTY = {"bicubic": "Bicubic"}
 PRETTY_MODELS = {"fsrcnn": "FSRCNN", "espcn": "ESPCN", "ecbsr": "ECBSR"}
 
 
+def _load_edgesr(path: Path, ck: dict, scale: int, label: str | None):
+    """Student B's checkpoint contract (M1): {state_dict, config}, loaded with
+    edgesr.load_checkpoint from B's code in <repo>/src/edgesr.py."""
+    src = Path(__file__).resolve().parents[1] / "src"
+    if not (src / "edgesr.py").exists():
+        sys.exit(f"{path} is a Budgeted EdgeSR checkpoint, but {src/'edgesr.py'} is missing -- "
+                 "merge Student B's src/ folder into this repository")
+    sys.path.insert(0, str(src))
+    import edgesr  # noqa: E402  (Student B's module)
+    out = edgesr.load_checkpoint(str(path))
+    model = out[0] if isinstance(out, (tuple, list)) else out
+    cfg = ck.get("config", {}) or {}
+    ck_scale = cfg.get("scale", scale)
+    if int(ck_scale) != scale:
+        sys.exit(f"{path} is a x{ck_scale} checkpoint, not x{scale}")
+    model.eval()
+    display = label or cfg.get("name") or path.stem
+    return display, model, count_params(model), "rgb"
+
+
 def load_method(name: str, scale: int):
-    """Return (display_name, model or None, n_params, color)."""
+    """Return (display_name, model or None, n_params, color).
+
+    ``name`` is ``bicubic``, an experiment folder under experiments/, a checkpoint path
+    (.pth/.pt), or ``LABEL=path`` to set the name shown in tables (e.g. ``P1=ckpt/p1_x2.pt``).
+    Both checkpoint formats are accepted: this repository's {model, cfg} and Student B's
+    {state_dict, config}.
+    """
     if name == "bicubic":
         return "Bicubic", None, 0, "rgb"
+    label = None
+    if "=" in name:
+        label, name = name.split("=", 1)
     path = Path(name)
-    if path.suffix != ".pth":
+    if path.suffix not in (".pth", ".pt"):
         path = Path("experiments") / name / "model.pth"
     if not path.exists():
         sys.exit(f"cannot find {path} -- finish training or pass the right name")
     ck = torch.load(path, map_location="cpu", weights_only=False)
+    if isinstance(ck, dict) and "state_dict" in ck and "config" in ck:
+        return _load_edgesr(path, ck, scale, label)
     cfg = ck["cfg"]
     if cfg["scale"] != scale:
         sys.exit(f"{path} was trained for x{cfg['scale']}, not x{scale}")
@@ -54,7 +85,9 @@ def load_method(name: str, scale: int):
     run_name = cfg.get("name", path.parent.name)
     # "fsrcnn_x4" -> "FSRCNN"; any other run name (e.g. an ablation) is shown as is
     base = PRETTY_MODELS.get(cfg["model"], cfg["model"])
-    if run_name == f"{cfg['model']}_x{scale}":           # e.g. fsrcnn_x4   -> FSRCNN (RGB)
+    if label:
+        display = label
+    elif run_name == f"{cfg['model']}_x{scale}":         # e.g. fsrcnn_x4   -> FSRCNN (RGB)
         display = f"{base} (RGB)" if color == "rgb" else f"{base} (Y)"
     elif run_name == f"{cfg['model']}_y_x{scale}":       # e.g. fsrcnn_y_x4 -> FSRCNN (Y)
         display = f"{base} (Y)"
