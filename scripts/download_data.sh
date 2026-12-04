@@ -50,39 +50,48 @@ fi
 
 # ------------------------------------------------------------------ test sets (HR)
 echo "[2/2] Test sets"
-if [[ -d data/benchmark/Set5/HR ]]; then
+# expected image counts per set
+declare -A WANT=([Set5]=5 [Set14]=14 [B100]=100 [Urban100]=100)
+complete=1
+for s in "${!WANT[@]}"; do
+  n=$( (ls "data/benchmark/$s/HR" 2>/dev/null || true) | wc -l)
+  [[ $n -ge ${WANT[$s]} ]] || complete=0
+done
+
+if [[ $complete == 1 ]]; then
   echo "  test sets already present"
+elif fetch https://cv.snu.ac.kr/research/EDSR/benchmark.tar data/_downloads/benchmark.tar 2>/dev/null; then
+  tar -xf data/_downloads/benchmark.tar -C data/_downloads
+  for s in Set5 Set14 B100 Urban100; do
+    mkdir -p data/benchmark/$s/HR
+    cp data/_downloads/benchmark/$s/HR/* data/benchmark/$s/HR/
+  done
+  echo "EDSR benchmark.tar (https://cv.snu.ac.kr/research/EDSR/benchmark.tar)" > data/benchmark/SOURCE.txt
 else
-  if fetch https://cv.snu.ac.kr/research/EDSR/benchmark.tar data/_downloads/benchmark.tar 2>/dev/null; then
-    tar -xf data/_downloads/benchmark.tar -C data/_downloads
-    for s in Set5 Set14 B100 Urban100; do
-      mkdir -p data/benchmark/$s/HR
-      cp data/_downloads/benchmark/$s/HR/* data/benchmark/$s/HR/
+  echo "  EDSR mirror unreachable -> downloading the SelfExSR copy image by image"
+  rm -f data/_downloads/benchmark.tar.part
+  # Plain per-file downloads: works with any git version (no git needed at all).
+  # For Urban100 the image_SRF_2 folder holds HALF-size images; the standard 1024-px images
+  # are in image_SRF_4. For the other sets image_SRF_2 holds the original image mod-cropped
+  # to a multiple of 2. Final mod-cropping per scale is done in prepare_data.py.
+  RAW=https://raw.githubusercontent.com/jbhuang0604/SelfExSR/master/data
+  get_set() {  # source-folder  target-name  count  srf
+    local src=$1 dst=$2 n=$3 k=$4 i out
+    mkdir -p "data/benchmark/$dst/HR"
+    for i in $(seq -f "%03g" 1 "$n"); do
+      out="data/benchmark/$dst/HR/img_$i.png"
+      [[ -s $out ]] && continue
+      wget -q --timeout=30 --tries=5 -O "$out.part" "$RAW/$src/image_SRF_$k/img_${i}_SRF_${k}_HR.png" \
+        && mv "$out.part" "$out" || { rm -f "$out.part"; echo "  failed: $src img_$i (re-run the script)"; }
     done
-    echo "EDSR benchmark.tar" > data/benchmark/SOURCE.txt
-  else
-    echo "  EDSR mirror unreachable -> using the SelfExSR GitHub copy"
-    rm -f data/_downloads/benchmark.tar.part
-    tmp=data/_downloads/SelfExSR
-    rm -rf "$tmp"
-    git clone -q --depth 1 --filter=blob:none --sparse \
-        https://github.com/jbhuang0604/SelfExSR.git "$tmp"
-    git -C "$tmp" sparse-checkout set data/Set5 data/Set14 data/BSD100 data/Urban100
-    for pair in Set5:Set5 Set14:Set14 BSD100:B100 Urban100:Urban100; do
-      src=${pair%%:*}; dst=${pair##*:}
-      mkdir -p data/benchmark/$dst/HR
-      # Which folder holds the full-size HR images differs per set: for Urban100 the
-      # image_SRF_2 folder contains HALF-size images (512 px wide), the standard 1024-px
-      # images are in image_SRF_4. For the other sets image_SRF_2 is the original image
-      # mod-cropped to a multiple of 2. Final mod-cropping is done in prepare_data.py.
-      k=2; [[ $src == Urban100 ]] && k=4
-      for f in "$tmp"/data/$src/image_SRF_$k/*_HR.png; do
-        n=$(basename "$f" | sed "s/_SRF_${k}_HR//")
-        cp "$f" "data/benchmark/$dst/HR/$n"
-      done
-    done
-    echo "SelfExSR GitHub (jbhuang0604/SelfExSR)" > data/benchmark/SOURCE.txt
-  fi
+    echo "  $dst: $(ls "data/benchmark/$dst/HR" | wc -l) / $n images"
+  }
+  get_set Set5     Set5     5   2
+  get_set Set14    Set14    14  2
+  get_set BSD100   B100     100 2
+  get_set Urban100 Urban100 100 4
+  echo "SelfExSR GitHub (https://github.com/jbhuang0604/SelfExSR, branch master, data/*/image_SRF_{2,4}/*_HR.png)" \
+    > data/benchmark/SOURCE.txt
 fi
 
 echo
