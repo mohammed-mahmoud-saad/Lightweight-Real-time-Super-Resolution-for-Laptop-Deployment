@@ -30,6 +30,10 @@ import torch.nn.functional as F
 import yaml
 from torch.utils.data import DataLoader
 
+# Workers pass batches through shared memory files, not file descriptors, so the
+# default "ulimit -n 1024" on Ubuntu is never reached.
+torch.multiprocessing.set_sharing_strategy("file_system")
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from srlib.data import TestSet, TrainPatches, worker_init_fn  # noqa: E402
 from srlib.infer import predict  # noqa: E402

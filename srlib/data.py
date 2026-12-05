@@ -56,16 +56,16 @@ class TrainPatches(Dataset):
             raise ValueError("color must be 'rgb' or 'y'")
         self.scale, self.lr_patch, self.repeat = scale, lr_patch, repeat
         self.augment, self.color = augment, color
-        self._cache: dict[int, tuple[np.ndarray, np.ndarray]] = {}
 
     def __len__(self) -> int:
         return len(self.hr_files) * self.repeat
 
     def _load(self, idx: int):
-        if idx not in self._cache:  # memmap handles are cheap; cached per worker
-            self._cache[idx] = (np.load(self.lr_files[idx], mmap_mode="r"),
-                                np.load(self.hr_files[idx], mmap_mode="r"))
-        return self._cache[idx]
+        # Open the memmaps per sample (about 0.1 ms) instead of caching them: every
+        # memmap keeps a file descriptor open, and caching 1600 per worker exceeds the
+        # default limit of 1024 open files on Ubuntu ("OSError: Too many open files").
+        return (np.load(self.lr_files[idx], mmap_mode="r"),
+                np.load(self.hr_files[idx], mmap_mode="r"))
 
     def __getitem__(self, i: int):
         idx = i % len(self.hr_files)
