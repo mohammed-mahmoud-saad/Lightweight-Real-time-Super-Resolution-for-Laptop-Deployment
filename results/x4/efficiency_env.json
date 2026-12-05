@@ -1,0 +1,25 @@
+{
+  "python": "3.11.18",
+  "torch": "2.5.1+cpu",
+  "numpy": "2.4.6",
+  "opencv": "5.1.0",
+  "platform": "Linux-5.4.0-150-generic-x86_64-with-glibc2.27",
+  "cpu": "Intel(R) Core(TM) i7-4910MQ CPU @ 2.90GHz",
+  "torch_threads": 4,
+  "git_commit": "452220b",
+  "protocol": "x4; latency in ms as median / p95 over 3 sessions x 200 runs (bicubic: 20 runs); batch 1, FP32; CPU: Intel(R) Core(TM) i7-4910MQ CPU @ 2.90GHz",
+  "threads": [
+    1,
+    4
+  ],
+  "sizes": {
+    "LR 256x256": [
+      256,
+      256
+    ],
+    "720p output": [
+      180,
+      320
+    ]
+  }
+}

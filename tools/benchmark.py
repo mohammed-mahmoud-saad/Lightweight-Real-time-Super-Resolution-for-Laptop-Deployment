@@ -117,8 +117,9 @@ def main():
     get = {(r["method"], r["input"], r["threads"]): r for r in rows}
     hdr = " | ".join(f"{sz}, {th} thr" for sz, th in keys)
     md = [f"| Method | Params | GFLOPs (LR 256²) | {hdr} |", "|---|---|---|" + "---|" * len(keys)]
+    TIMES = r"$\times$"  # kept outside the f-string (Python < 3.12)
     tex = [r"\begin{tabular}{@{}lrr" + "c" * len(keys) + "@{}}", r"\toprule",
-           r"& & & " + " & ".join(rf"\multicolumn{{{len(args.threads)}}}{{c}}{{{sz.replace('x', r'$\times$')}}}"
+           r"& & & " + " & ".join(rf"\multicolumn{{{len(args.threads)}}}{{c}}{{{sz.replace('x', TIMES)}}}"
                                   for sz in sizes) + r" \\",
            r"\textbf{Method} & \textbf{Params} & \textbf{GFLOPs} & "
            + " & ".join(f"{th} thr" for _, th in keys) + r" \\", r"\midrule"]
