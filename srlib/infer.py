@@ -32,17 +32,18 @@ def predict(model: torch.nn.Module | None, lr_rgb: np.ndarray, scale: int,
             sr = np.round(sr)
         return sr, rgb2y(sr)
 
+    dev = next(model.parameters()).device          # CPU or GPU, whichever holds the model
     if color == "rgb":
-        x = torch.from_numpy(lr_rgb.transpose(2, 0, 1) / 255.0).float()[None]
-        sr = model(x).clamp(0, 1)[0].numpy().transpose(1, 2, 0).astype(np.float64) * 255.0
+        x = torch.from_numpy(lr_rgb.transpose(2, 0, 1) / 255.0).float()[None].to(dev)
+        sr = model(x).clamp(0, 1)[0].cpu().numpy().transpose(1, 2, 0).astype(np.float64) * 255.0
         if quantize:
             sr = np.round(sr)
         return sr, rgb2y(sr)
 
     if color == "y":
         y_lr = rgb2y(lr_rgb) / 255.0
-        x = torch.from_numpy(y_lr).float()[None, None]
-        y = model(x).clamp(0, 1)[0, 0].numpy().astype(np.float64) * 255.0
+        x = torch.from_numpy(y_lr).float()[None, None].to(dev)
+        y = model(x).clamp(0, 1)[0, 0].cpu().numpy().astype(np.float64) * 255.0
         if quantize:
             y = np.round(y)
         ycc = imresize(rgb2ycbcr(lr_rgb), scale)       # bicubic chroma

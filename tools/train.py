@@ -89,6 +89,11 @@ class GradientLoss(torch.nn.Module):
         return (gp - gt).abs().mean()          # mean over x and y maps = 1/2 * sum of means
 
 
+def cpu_state(model):
+    """State dict on the CPU, so checkpoints trained on a GPU load on any machine."""
+    return {k: v.detach().cpu() for k, v in model.state_dict().items()}
+
+
 @torch.no_grad()
 def validate(model, val_set, scale, color) -> float:
     model.eval()
@@ -101,6 +106,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True)
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--device", default="auto",
+                    help="auto (GPU if available), cpu or cuda; results do not depend on it")
     ap.add_argument("--name")
     ap.add_argument("--iters", type=int)
     ap.add_argument("--threads", type=int)
@@ -139,20 +146,22 @@ def main():
                            limit=cfg["val_limit"]))
 
     # --------------------------------------------------------------- model
-    model = build_model(cfg["model"], s, color, **cfg["model_args"])
+    dev = torch.device("cuda" if args.device == "auto" and torch.cuda.is_available()
+                       else ("cpu" if args.device == "auto" else args.device))
+    model = build_model(cfg["model"], s, color, **cfg["model_args"]).to(dev)
     opt = torch.optim.Adam(model.parameters(), lr=cfg["lr"], betas=tuple(cfg["betas"]),
                            weight_decay=cfg["weight_decay"])
     pix_loss = torch.nn.L1Loss()
-    grad_loss = GradientLoss(3 if color == "rgb" else 1) if cfg["lambda_g"] > 0 else None
+    grad_loss = GradientLoss(3 if color == "rgb" else 1).to(dev) if cfg["lambda_g"] > 0 else None
     start_it, elapsed, best = 0, 0.0, {"psnr": -1.0, "iter": 0}
 
     if args.resume and (exp / "last.pth").exists():
-        ck = torch.load(exp / "last.pth", map_location="cpu", weights_only=False)
+        ck = torch.load(exp / "last.pth", map_location=dev, weights_only=False)
         model.load_state_dict(ck["model"])
         opt.load_state_dict(ck["opt"])
         start_it, elapsed = ck["iter"], ck.get("elapsed", 0.0)
         best = ck.get("best", best)
-        torch.set_rng_state(ck["torch_rng"])
+        torch.set_rng_state(ck["torch_rng"].cpu())
         np.random.set_state(ck["np_rng"])
         log.info(f"resumed from step {start_it} (best val so far {best['psnr']:.3f} dB at {best['iter']})")
     else:
@@ -165,7 +174,7 @@ def main():
     log.info(f"model={cfg['model']} ({color}) x{s} params={count_params(model):,} "
              f"train_images={len(train_set.hr_files)} val_images={len(val_set)} "
              f"batch={cfg['batch_size']} patch={cfg['lr_patch']} iters={cfg['iters']} "
-             f"lr={cfg['lr']} lambda_g={cfg['lambda_g']} threads={torch.get_num_threads()}")
+             f"lr={cfg['lr']} lambda_g={cfg['lambda_g']} threads={torch.get_num_threads()} device={dev}")
 
     def save_state(it):
         state = dict(model=model.state_dict(), opt=opt.state_dict(), iter=it, elapsed=elapsed,
@@ -188,6 +197,7 @@ def main():
                 lr_b, hr_b = next(data_iter)
             for g in opt.param_groups:
                 g["lr"] = lr_at(it, cfg)
+            lr_b, hr_b = lr_b.to(dev, non_blocking=True), hr_b.to(dev, non_blocking=True)
             pred = model(lr_b)                                     # unclipped (M1 Sec. 4.3)
             loss = pix_loss(pred, hr_b)
             if grad_loss is not None:
@@ -208,7 +218,7 @@ def main():
                 val = f"{v:.4f}"
                 if v > best["psnr"]:
                     best = {"psnr": v, "iter": it}
-                    torch.save({"model": model.state_dict(), "cfg": cfg, "iter": it,
+                    torch.save({"model": cpu_state(model), "cfg": cfg, "iter": it,
                                 "val_psnr": v}, exp / "model.pth")
                 t_last = time.time()        # validation time is not training time
             if it % cfg["log_every"] == 0 or val:
@@ -230,7 +240,7 @@ def main():
         return
 
     save_state(it)
-    torch.save({"model": model.state_dict(), "cfg": cfg, "iter": it}, exp / "final.pth")
+    torch.save({"model": cpu_state(model), "cfg": cfg, "iter": it}, exp / "final.pth")
     save_json({"selected_iter": best["iter"], "selected_val_psnr": best["psnr"],
                "final_iter": it, "val_images": len(val_set),
                "training_hours": round(elapsed / 3600, 3)}, exp / "selection.json")

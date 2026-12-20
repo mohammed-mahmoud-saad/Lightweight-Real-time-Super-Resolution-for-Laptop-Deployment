@@ -1,0 +1,28 @@
+# Run B2 (M1 Sec. 5.5): FSRCNN RGB with widths matched to Budgeted EdgeSR at x4.
+# (d, s, m) = (56, 18, 4): 31,895 parameters and 4.13 GFLOPs at LR 256x256,
+# vs. Budgeted EdgeSR x4 (C=24, B=4): 32,040 parameters and 4.16 GFLOPs.
+# At x2 no separate run is needed: B1 (56,12,4) has 3.19 GFLOPs vs. EdgeSR's 3.14.
+name: fsrcnn_b2_x4
+model: fsrcnn
+model_args: {d: 56, s: 18, m: 4}
+scale: 4
+color: rgb
+
+data_root: data/prepared
+lr_patch: 48
+batch_size: 16
+repeat: 20
+
+iters: 100000
+lr: 2.0e-4
+betas: [0.9, 0.999]
+lr_min: 1.0e-6
+lambda_g: 0.0
+
+seed: 0
+threads: 0
+workers: 2
+val_every: 5000
+val_limit: null
+save_every: 1000
+log_every: 100
