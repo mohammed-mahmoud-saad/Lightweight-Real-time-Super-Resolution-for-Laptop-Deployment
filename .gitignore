@@ -18,6 +18,6 @@ venv/
 *.aux
 *.bbl
 *.blg
-*.log
+report/*.log
 *.out
 *.synctex.gz
