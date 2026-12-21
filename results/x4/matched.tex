@@ -1,0 +1,9 @@
+\begin{tabular}{@{}lrrcccccc@{}}
+\toprule
+\textbf{Method} & \textbf{Params} & \textbf{GFLOPs} & \textbf{Set5} & \textbf{Set14} & \textbf{B100} & \textbf{Urban100} & \textbf{720p, 1 thr} & \textbf{720p, 4 thr} \\
+\midrule
+Bicubic & -- & -- & 28.43 / 0.8114 & 26.09 / 0.7051 & 25.96 / 0.6681 & 23.14 / 0.6583 & 157.5 / 178.0 & 153.4 / 168.7 \\
+FSRCNN (RGB) & 24.7K & 3.19 & \textbf{28.79} / 0.8177 & \textbf{26.38} / 0.7211 & \textbf{26.28} / 0.6882 & \textbf{23.50} / 0.6757 & 136.7 / 168.4 & 84.7 / 121.5 \\
+\bottomrule
+\end{tabular}
+% x4; PSNR (dB) / SSIM on Y, border 4 shaved, float path; latency = model only, median / p95 ms, batch 1, FP32, 720p output; GFLOPs at LR 256x256

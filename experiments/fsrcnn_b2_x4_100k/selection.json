@@ -1,0 +1,7 @@
+{
+  "selected_iter": 100000,
+  "selected_val_psnr": 28.83776723216829,
+  "final_iter": 100000,
+  "val_images": 100,
+  "training_hours": 3.718
+}
