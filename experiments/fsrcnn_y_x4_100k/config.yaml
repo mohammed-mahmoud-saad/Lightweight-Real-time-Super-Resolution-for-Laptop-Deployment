@@ -1,0 +1,29 @@
+name: fsrcnn_y_x4_100k
+model: fsrcnn
+model_args:
+  d: 56
+  s: 12
+  m: 4
+scale: 4
+color: y
+data_root: data/prepared
+lr_patch: 48
+batch_size: 16
+iters: 100000
+lr: 0.0002
+betas:
+- 0.9
+- 0.999
+lr_min: 1.0e-06
+weight_decay: 0.0
+warmup_iters: 0
+lambda_g: 0.0
+repeat: 20
+workers: 2
+threads: 4
+seed: 0
+val_every: 5000
+val_limit: null
+save_every: 1000
+log_every: 100
+train_limit: null

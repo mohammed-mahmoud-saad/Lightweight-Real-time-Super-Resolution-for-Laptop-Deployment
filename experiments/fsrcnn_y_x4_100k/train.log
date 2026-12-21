@@ -995,3 +995,8 @@
 2026-12-21 12:44:35 | step   99400/100000  loss 0.02376  lr 1.02e-06  [0.134 s/step, ETA 0.0 h]
 2026-12-21 12:44:51 | step   99500/100000  loss 0.02438  lr 1.01e-06  [0.134 s/step, ETA 0.0 h]
 2026-12-21 12:45:04 | step   99600/100000  loss 0.02371  lr 1.01e-06  [0.134 s/step, ETA 0.0 h]
+2026-12-21 12:45:18 | step   99700/100000  loss 0.02452  lr 1.00e-06  [0.134 s/step, ETA 0.0 h]
+2026-12-21 12:45:32 | step   99800/100000  loss 0.02406  lr 1.00e-06  [0.134 s/step, ETA 0.0 h]
+2026-12-21 12:45:46 | step   99900/100000  loss 0.02387  lr 1.00e-06  [0.134 s/step, ETA 0.0 h]
+2026-12-21 12:47:20 | step  100000/100000  loss 0.02449  lr 1.00e-06  val 28.9230 dB (best 28.9230 @ 100000)  [0.135 s/step, ETA 0.0 h]
+2026-12-21 12:47:20 | finished: best val 28.9230 dB at step 100000 -> experiments/fsrcnn_y_x4_100k/model.pth; training time 3.21 h
