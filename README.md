@@ -106,3 +106,18 @@ DATA_SOURCES.md dataset provenance and terms   docs/  team guides
 ## AI-use disclosure
 
 Code scaffolding was AI-assisted (Claude); all experiments were run, checked and reported by the team.
+
+## 5. Proposed model: Budgeted EdgeSR (Student B, `src/`)
+
+Merged from Student B's repository with its full history. Model, folding and checkpoint
+contract: `src/edgesr.py`; training: `src/train.py`; tests: `tests/test_edgesr.py`,
+`tests/test_data.py`, `tests/test_train.py`; walkthrough: `notebooks/edgesr.ipynb`.
+
+```bash
+ln -s ../data/DIV2K dataset/DIV2K            # B's scripts read DIV2K from dataset/DIV2K
+python src/train.py --name p1_x2 --scale 2 --steps 100000 --val-every 5000 --val-ids 801-900
+python tools/test.py --scale 2 --methods bicubic "P1=checkpoints/p1_x2/best_folded.pt"
+```
+
+A checkpoint is `{"state_dict", "config": {scale, c, b, rep, folded}}`; `tools/test.py` and
+`tools/benchmark.py` load it with `edgesr.load_checkpoint`. Always time the folded model.

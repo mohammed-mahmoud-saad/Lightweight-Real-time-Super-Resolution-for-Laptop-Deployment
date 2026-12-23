@@ -1,8 +1,12 @@
 # datasets: DIV2K is academic-use only -- never commit images
 data/
-# training runs (checkpoints are large); share final model.pth files via a release instead
+dataset/*
+!dataset/*.py
+# training runs: resume files are large and not needed; final models ARE committed
 experiments/*/last.pth
 experiments/*/last.pth.tmp
+checkpoints/*/last.pt
+*.onnx
 # generated images (tables/figures under results/ ARE committed)
 results/*/images/
 # python / editor
@@ -14,6 +18,8 @@ venv/
 .ipynb_checkpoints/
 .vscode/
 .idea/
+.claude/settings.local.json
+research papers/
 # LaTeX build files
 *.aux
 *.bbl
@@ -21,3 +27,4 @@ venv/
 report/*.log
 *.out
 *.synctex.gz
+results/demo/*.mp4
