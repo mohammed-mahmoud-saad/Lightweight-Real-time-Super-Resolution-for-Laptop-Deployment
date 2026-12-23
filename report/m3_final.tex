@@ -1,0 +1,303 @@
+\documentclass[11pt]{article}
+
+% ============================================================
+% Milestone 3 -- Final Report (course template, Section 6.3)
+% Project 16: Lightweight Real-Time Super-Resolution for Edge/Laptop Deployment
+% Build from the report/ folder:
+%   pdflatex m3_final && bibtex m3_final && pdflatex m3_final && pdflatex m3_final
+% Every table and figure with numbers is read from \resdir (written by the tools/ scripts);
+% until a file exists a red placeholder names the script that produces it.
+% ============================================================
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[round]{natbib}
+\usepackage{hyperref}
+\usepackage{xurl}
+\hypersetup{colorlinks=true, linkcolor=blue!50!black, citecolor=blue!50!black, urlcolor=blue!50!black}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[section]{placeins}
+
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+% Generated results. Local build from report/: ../results ; Overleaf: results
+\newcommand{\resdir}{../results}
+\newcommand{\resultfile}[2]{\IfFileExists{#1}{\input{#1}}{\todo{run #2 to generate \texttt{\detokenize{#1}}}}}
+\newcommand{\resultfig}[3]{\IfFileExists{#1}{\includegraphics[width=#2]{#1}}{\todo{run #3}}}
+
+\title{\LARGE Budgeted EdgeSR: Lightweight Real-Time Super-Resolution \\ for Edge/Laptop Deployment \\[4pt]
+\large Final Report}
+\author{
+  Mohamed Mahmoud Mohamed Saad (2400043) \\ \small Student A -- Data \& Baseline \and
+  Mohamed Mostafa Mahmoud (2400066) \\ \small Student B -- Model \and
+  Bavly Ehab William (2500010) \\ \small Student C -- Evaluation
+}
+\date{Milestone 3 --- 25 December 2026 \\{} CSE681 --- Digital Image Processing}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\todo{Write last (150--250 words): problem (real-time $\times2$/$\times4$ SR on a laptop
+CPU under a parameter/FLOP budget); approach (Budgeted EdgeSR, a re-parameterizable CNN
+folded to plain $3\times3$ convolutions); data (DIV2K, four/five test sets); headline result
+vs.\ bicubic and FLOP-matched FSRCNN with latency; one-sentence takeaway.}
+\end{abstract}
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+Single-image super-resolution (SR) reconstructs a high-resolution (HR) image from a
+low-resolution (LR) input. Deep networks have raised SR quality far above interpolation, but
+most of them are too large for real-time use on ordinary hardware. Many practical settings,
+such as video calls, screen sharing, or upscaling on a laptop without a discrete GPU, need a
+model that runs on the CPU at video rate. The NTIRE efficient-SR challenges
+\citep{ren2024ntire,ren2025ntire} and the AIM 2025 efficiency study \citep{longarela2025aim}
+show that the community now ranks SR models by runtime, parameters and FLOPs, and not only by
+PSNR.
+
+We ask how much a small learned model can improve on bicubic interpolation while staying
+practical on a laptop CPU, with a fixed target of 33.3\,ms per 720p output frame (30\,FPS).
+Our model, \emph{Budgeted EdgeSR}, uses structural re-parameterization
+\citep{ding2021repvgg,zhang2021ecbsr}: each block trains with parallel $3\times3$, $1\times1$
+and identity branches, and these are folded into a single $3\times3$ convolution for
+inference, so the deployed network is a plain stack of convolutions. We compare it with
+bicubic interpolation \citep{keys1981cubic} and with FSRCNN \citep{dong2016fsrcnn}, both at
+its original size and at a width matched to our model's FLOPs, using one shared evaluator and
+one timing machine for every model.
+
+Three research questions structure the study: \textbf{RQ1}, whether multi-branch training
+improves quality at a fixed deployed size; \textbf{RQ2}, whether a training-only Sobel
+gradient loss recovers useful detail; and \textbf{RQ3}, which model gives the best
+quality--latency balance against the real-time target.
+\todo{One paragraph of findings: the answers to RQ1--RQ3 in one sentence each, with the
+headline numbers.}
+
+% ============================================================
+\section{Related Work}
+\label{sec:related}
+\paragraph{Lightweight CNNs for SR.} FSRCNN \citep{dong2016fsrcnn} moved all computation to
+the LR grid and upsampled with a final transposed convolution; ESPCN \citep{shi2016espcn}
+replaced it with sub-pixel convolution (pixel shuffle), which most efficient models still use.
+Later lightweight designs improve quality per parameter with residual feature distillation
+(RFDN, \citealp{liu2020rfdn}), enhanced and feature-refined CNNs
+\citep{tian2020lesrcnn,liu2023frn}, sub-pixel sampling \citep{zeng2024ssn} and hierarchical
+attention \citep{mao2025hefamn}. These models are usually compared by parameters and FLOPs;
+we additionally measure CPU latency, which FLOPs do not predict well.
+
+\paragraph{Structural re-parameterization.} RepVGG \citep{ding2021repvgg} trains a
+multi-branch network and converts it into a plain one with identical outputs. ECBSR
+\citep{zhang2021ecbsr} applied the idea to SR for mobile devices, and Rep-Bicubic
+\citep{na2025repbicubic} combines a re-parameterized network with a bicubic skip for
+high-resolution real-time SR on edge devices. Our model follows this line at a much smaller
+budget and tests (RQ1) whether the training-time branches still help at that size.
+
+\paragraph{Efficiency benchmarks (2023--2026).} The NTIRE 2024 and 2025 efficient-SR
+challenges \citep{ren2024ntire,ren2025ntire} rank submissions by runtime, parameters and FLOPs
+under a fixed quality floor; SPAN \citep{wan2024span} and SAFMN \citep{sun2023safmn} are
+representative efficient designs from this period. The AIM 2025 study
+\citep{longarela2025aim} extends the comparison to perceptual quality. We adopt their
+practice of reporting quality together with measured runtime, but on a laptop CPU instead of
+a GPU.
+
+% ============================================================
+\section{Method}
+\label{sec:method}
+\paragraph{Architecture.} Budgeted EdgeSR works entirely on the LR grid
+(Figure~\ref{fig:arch}): a $3\times3$ stem ($3\to C$) with PReLU, $B$ RepBlocks with $C$
+channels, a $3\times3$ head ($C\to3s^2$), pixel shuffle \citep{shi2016espcn} to the HR grid,
+and a global bicubic skip, so the network learns only the residual over bicubic. The final
+configuration is $C=24$, $B=4$ \todo{confirm from B's final runs / RQ3}. The output is
+clipped to $[0,1]$ only at evaluation.
+
+\paragraph{Re-parameterization.} During training a RepBlock sums a $3\times3$ convolution, a
+$1\times1$ convolution and the identity before its PReLU. Since all three are linear and the
+block has no BatchNorm, they fold exactly into one $3\times3$ convolution for deployment:
+\begin{equation}
+W_{\text{deploy}} = W_3 + \operatorname{pad}_{3\times3}(W_1) + I_{3\times3}, \qquad
+b_{\text{deploy}} = b_3 + b_1 ,
+\label{eq:fold}
+\end{equation}
+where $\operatorname{pad}_{3\times3}$ places the $1\times1$ kernel at the centre tap and
+$I_{3\times3}$ is the identity kernel. The deployed models have 24{,}228 ($\times2$) and
+32{,}040 ($\times4$) parameters and 3.14 / 4.16\,GFLOPs at LR $256\times256$. Folding is
+verified on trained weights to $\max|\Delta|\le3.6\times10^{-7}$ \todo{update with final
+checkpoints}.
+
+\paragraph{Loss.} The pixel loss is L1. Variant P2 adds a training-only gradient loss
+\begin{equation}
+\mathcal{L} = \lVert \hat y - y \rVert_1 + \lambda_g \,\tfrac12 \textstyle\sum_{d\in\{x,y\}}
+\operatorname{mean}\lvert S_d * \hat y - S_d * y\rvert ,
+\label{eq:loss}
+\end{equation}
+with Sobel kernels $S_d$ normalised by 8, applied per channel on valid pixels only.
+
+\paragraph{Training.} Every learned model, including the FSRCNN baselines, uses the same
+recipe: Adam (learning rate $2\times10^{-4}$, $\beta=(0.9,0.999)$), batch 16, random aligned
+$48\times48$ LR patches with the eight flips/rotations, cosine decay to $10^{-6}$, seed 0, and
+100{,}000 steps for final models (20{,}000 for ablation screening). The checkpoint with the
+best PSNR-Y on the 100 DIV2K validation images, evaluated every 5{,}000 steps, is kept.
+All hyperparameters are stored with each run in \texttt{experiments/<run>/config.yaml}.
+
+\begin{figure}[h]
+\centering
+\IfFileExists{figures/b_reparam_folding.png}{\includegraphics[width=0.7\linewidth]{figures/b_reparam_folding.png}}{\todo{architecture figure}}
+\caption{One RepBlock in its training form (left: $3\times3$, $1\times1$ and identity
+branches) and its folded inference form (right: one $3\times3$ convolution).}
+\label{fig:arch}
+\end{figure}
+
+% ============================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Dataset}
+Training uses DIV2K \citep{agustsson2017div2k} images 0001--0800 with the official bicubic
+LR images at $\times2$ and $\times4$; images 0801--0900 are used only for checkpoint
+selection. Every pair is checked (HR mod-cropped to $s$ must equal $s$ times the LR size), and
+per-image manifests record sizes and SHA-256 checksums. Testing uses Set5
+\citep{bevilacqua2012set5}, Set14 \citep{zeyde2010set14}, B100 \citep{martin2001bsd} and
+Urban100 \citep{huang2015urban100} from the EDSR benchmark package, 219 images per scale.
+\todo{Manga109 \citep{matsui2017manga109}: access granted and added / or not granted and
+dropped.} Test-set LR images are produced with a MATLAB-compatible antialiased bicubic that is
+bit-identical to BasicSR's. All datasets are used for non-commercial research as their terms
+require; no image is stored in the repository (\texttt{DATA\_SOURCES.md}).
+
+\subsection{Baselines}
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \textbf{B0, bicubic:} our MATLAB-compatible implementation. It reproduces the
+  published bicubic values of ECBSR \citep{zhang2021ecbsr} within 0.01\,dB on Set5, B100 and
+  Urban100 at both scales (Table~\ref{tab:repro}). Set14 is $+0.09$\,dB at both scales, and
+  we traced this to one image: \emph{bridge} is stored as a single-channel (grayscale) PNG.
+  Our evaluator, like BasicSR, reads every image as RGB and converts it to Y, which maps a gray
+  value $g$ to $16+\tfrac{219}{255}g$; this scales the error and raises that image's PSNR by
+  exactly $20\log_{10}(255/219)=1.32$\,dB. MATLAB evaluates a single-channel file on its raw
+  values. Removing this effect for \emph{bridge} gives 26.00\,dB ($\times4$) and 30.24\,dB
+  ($\times2$), exactly the published values. (\emph{man} is also gray but stored as RGB, so
+  both conventions convert it.) We keep the RGB-to-Y convention for every model, so all
+  comparisons remain consistent.
+  \item \textbf{B1, FSRCNN (RGB):} FSRCNN \citep{dong2016fsrcnn} with $(d,s,m)=(56,12,4)$ and
+  3 input/output channels, 24{,}683 parameters, 3.19\,GFLOPs, trained with our recipe. At
+  $\times2$ it is also FLOP-matched to Budgeted EdgeSR (3.14\,GFLOPs).
+  \item \textbf{B2, FLOP-matched FSRCNN ($\times4$):} $(d,s,m)=(56,18,4)$, 31{,}895
+  parameters and 4.13\,GFLOPs, matching Budgeted EdgeSR $\times4$ (32{,}040 / 4.16).
+  \item \textbf{FSRCNN (Y), reference:} the original single-channel FSRCNN, trained with our
+  recipe only to check our training pipeline against the published 30.70\,dB on Set5
+  ($\times4$).
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\caption{Bicubic reproduction: our measurement vs.\ published values (ECBSR, Table 1).
+PSNR (dB) / SSIM on Y, border $s$ shaved.}
+\label{tab:repro}
+\small $\times2$\\[2pt]
+\resultfile{\resdir/x2/reproduction.tex}{tools/compare\_published.py --scale 2}\\[6pt]
+$\times4$\\[2pt]
+\resultfile{\resdir/x4/reproduction.tex}{tools/compare\_published.py --scale 4}
+\end{table}
+
+\subsection{Metrics \& Protocol}
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \textbf{Quality:} PSNR and SSIM on the MATLAB-style Y channel (BT.601), with $s$
+  border pixels shaved, averaged per test set. Network outputs are clamped to $[0,1]$ and
+  evaluated on a float path without 8-bit save/reload. Our PSNR/SSIM equal BasicSR's
+  \citep{wang2022basicsr} at commit \texttt{8d56e3a} (unit test).
+  \item \textbf{Cost:} deployed parameters; FLOPs at LR $256\times256$ counted with PyTorch's
+  FLOP counter (1 MAC $=$ 2 FLOPs).
+  \item \textbf{Latency:} model only, batch 1, FP32, PyTorch 2.5.1 eager mode, with 1
+  (primary) and 4 threads; 50 warm-up and 200 timed runs in each of 3 sessions; median and p95
+  for LR $256\times256$ and for 720p output, all on one machine (Intel Core i7-4910MQ, 4
+  cores, 16\,GB, Ubuntu 18.04). No training ran during timing.
+  \item \textbf{Fairness:} one evaluator script for every checkpoint, the same training recipe
+  and step budget for every learned model, and checkpoints frozen before any test-set
+  evaluation. Ablations use seed repeats where stated.
+\end{itemize}
+
+% ============================================================
+\section{Results}
+\label{sec:results}
+
+\paragraph{Main comparison.} \todo{2--3 sentences once Table~\ref{tab:main} is complete:
+ranking at each scale, gain over bicubic and over FLOP-matched FSRCNN, latency vs.\ 33.3\,ms.}
+
+\begin{table}[h]
+\centering
+\caption{Main comparison under one protocol. PSNR (dB) / SSIM on Y, border $s$ shaved, float
+path, best PSNR per column in bold; latency in ms (median / p95, model only, batch 1, FP32,
+720p output) on the declared machine; GFLOPs at LR $256\times256$.}
+\label{tab:main}
+\small $\times2$\\[2pt]
+\resizebox{\linewidth}{!}{\resultfile{\resdir/x2/matched.tex}{tools/assemble\_comparison.py --scale 2}}\\[8pt]
+$\times4$\\[2pt]
+\resizebox{\linewidth}{!}{\resultfile{\resdir/x4/matched.tex}{tools/assemble\_comparison.py --scale 4}}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{subfigure}{0.49\linewidth}\centering
+\resultfig{\resdir/x2/figures/quality_latency.pdf}{\linewidth}{tools/assemble\_comparison.py --scale 2}
+\caption{$\times2$}
+\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\centering
+\resultfig{\resdir/x4/figures/quality_latency.pdf}{\linewidth}{tools/assemble\_comparison.py --scale 4}
+\caption{$\times4$}
+\end{subfigure}
+\caption{Quality vs.\ single-thread latency (720p output, log scale); the dashed line is the
+33.3\,ms (30\,FPS) target.}
+\label{fig:pareto}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\todo{qualitative figure from tools/make\_figure.py with all final models}
+\caption{\todo{Describe exactly what is shown, including failure cases.}}
+\label{fig:qual}
+\end{figure}
+
+\subsection{Ablation Studies}
+\label{sec:ablation}
+\todo{RQ1 table: P0 vs.\ P1 at $\times2$, 20k steps, seeds 0--2, mean $\pm$ std. RQ2 table:
+$\lambda_g\in\{0,0.01,0.05\}$. RQ3: FLOP budget $C\times B$ grid with 4-thread latency.}
+
+% ============================================================
+\section{Discussion \& Limitations}
+\label{sec:discussion}
+\todo{What worked, what did not, and why. Limitations to state: CPU-only timing on one
+laptop; eager PyTorch without ONNX/quantization; 100k-step CPU budget; bicubic degradation
+only (no real-world blur/noise); PSNR/SSIM only (no perceptual metric); Manga109 status;
+single seed for final models.}
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+\todo{2--4 sentences.}
+
+\section*{Individual Contributions}
+\label{sec:contributions}
+\textbf{Student A (Mohamed Mahmoud Mohamed Saad):} data pipeline and provenance, bicubic
+reproduction, FSRCNN baselines (B1, B2, Y reference), training infrastructure and the shared
+repository. \textbf{Student B (Mohamed Mostafa Mahmoud):} Budgeted EdgeSR, re-parameterization
+and its verification, the proposed-model training runs and ablations. \textbf{Student C
+(Bavly Ehab William):} evaluation protocol and shared evaluator, timing harness, matched
+comparison, ablation tables and figures, demo packaging and report assembly.
+\todo{all three confirm; must match the peer-evaluation form.}
+
+\paragraph{AI-use disclosure.} Code scaffolding, debugging and report drafting were
+AI-assisted (Claude). All experiments were run, checked and reported by the team.
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\appendix
+\section{Additional Results}
+\label{sec:appendix}
+\todo{Training curves of all final runs; per-set tables with SSIM; extra qualitative
+examples.}
+
+\end{document}
