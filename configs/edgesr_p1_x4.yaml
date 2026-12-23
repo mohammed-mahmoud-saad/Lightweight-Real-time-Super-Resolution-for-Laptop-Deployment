@@ -1,0 +1,27 @@
+# Budgeted EdgeSR P1 (Student B, src/edgesr.py): re-parameterized (3x3 + 1x1 + identity, folded for deployment).
+# C=24, B=4. Same recipe and step budget as the FSRCNN baselines.
+# After training: python tools/export_folded.py experiments/edgesr_p1_x4
+name: edgesr_p1_x4
+model: edgesr
+model_args: {c: 24, b: 4, rep: true}
+scale: 4
+color: rgb
+
+data_root: data/prepared
+lr_patch: 48
+batch_size: 16
+repeat: 20
+
+iters: 100000
+lr: 2.0e-4
+betas: [0.9, 0.999]
+lr_min: 1.0e-6
+lambda_g: 0.0
+
+seed: 0
+threads: 0
+workers: 2
+val_every: 5000
+val_limit: null
+save_every: 1000
+log_every: 100

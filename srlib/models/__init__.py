@@ -9,10 +9,12 @@ to ``MODELS``; train.py, test.py, benchmark.py and make_figure.py then work unch
 """
 from .espcn import ESPCN
 from .fsrcnn import FSRCNN
+from .edgesr_model import EdgeSR
 
 MODELS = {
     "fsrcnn": FSRCNN,
     "espcn": ESPCN,
+    "edgesr": EdgeSR,     # Student B, src/edgesr.py
 }
 
 CHANNELS = {"rgb": 3, "y": 1}
