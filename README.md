@@ -121,3 +121,13 @@ python tools/test.py --scale 2 --methods bicubic "P1=checkpoints/p1_x2/best_fold
 
 A checkpoint is `{"state_dict", "config": {scale, c, b, rep, folded}}`; `tools/test.py` and
 `tools/benchmark.py` load it with `edgesr.load_checkpoint`. Always time the folded model.
+
+## 6. Desktop app (Student B, `app/edgesr_gui.py`)
+
+```bash
+python app/edgesr_gui.py [image]
+```
+Tkinter app: open an image, choose ×2 or ×4, press **Upscale**, and compare bicubic with
+EdgeSR using a draggable divider; it reports the CPU time in ms and can save the result.
+M2 screening runs (20k steps, logs, curves, checkpoints): `results/m2/`, summary in
+`results/m2/summary.csv`.
