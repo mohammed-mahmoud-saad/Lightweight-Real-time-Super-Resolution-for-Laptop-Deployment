@@ -16,3 +16,6 @@ pytest>=8.0
 # Student B's model code and notebook (src/, notebooks/)
 pillow>=10
 pandas>=2
+# ONNX Runtime stretch goal (tools/onnx_benchmark.py)
+onnx
+onnxruntime==1.20.1

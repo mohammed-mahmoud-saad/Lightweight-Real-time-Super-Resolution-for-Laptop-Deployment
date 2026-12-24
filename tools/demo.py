@@ -37,7 +37,7 @@ from tools.test import load_method  # noqa: E402
 
 W, H = 1280, 720            # SR output frame (720p)
 CW, CH = 1920, 1080         # demo canvas: main view + zoom column + info panel
-ZW, ZH = 640, 360           # each zoom panel
+ZW, ZH = 640, 270           # each of the 4 zoom panels (input, bicubic, model, target)
 
 
 def pan_frames(img: np.ndarray, n: int):
@@ -76,6 +76,16 @@ def multi_pan(paths, n: int, segment: int):
         yield from pan_frames(read_rgb(paths[j % len(paths)]), m)
         done += m
         j += 1
+
+
+def most_detailed(hr: np.ndarray, zw: int, zh: int):
+    """Centre (x, y) of the zw x zh window with the most fine detail (|Laplacian| at 1/4 size)."""
+    g = cv2.cvtColor(cv2.resize(hr, (W // 4, H // 4), interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY)
+    e = cv2.boxFilter(np.abs(cv2.Laplacian(g, cv2.CV_32F)), -1, (max(zw // 4, 1), max(zh // 4, 1)))
+    m = max(zw // 8, 1), max(zh // 8, 1)                     # keep the whole window inside the frame
+    e[:m[1]], e[-m[1]:], e[:, :m[0]], e[:, -m[0]:] = 0, 0, 0, 0
+    y, x = np.unravel_index(int(np.argmax(e)), e.shape)
+    return 4 * x + 2, 4 * y + 2
 
 
 def video_frames(path, n: int):
@@ -157,8 +167,10 @@ def main():
     safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in name)
     out_mp4 = out_dir / f"demo_x{s}_{safe}.mp4"
     writer = cv2.VideoWriter(str(out_mp4), cv2.VideoWriter_fourcc(*"mp4v"), args.fps, (CW, CH))
-    zw, zh = ZW // args.zoom, ZH // args.zoom                    # region shown in the zoom panels
-    zx, zy = (W - zw) // 2, (H - zh) // 2
+    # region shown in the zoom panels, a multiple of s so the LR input crop lines up exactly
+    zw = ZW // args.zoom // s * s
+    zh = ZH // args.zoom // s * s
+    cx, cy = W / 2, H / 2                                      # smoothed centre of the red box
 
     # warm-up so the first frames are not slower than the rest
     with torch.inference_mode():
@@ -192,16 +204,28 @@ def main():
         cut = int(W * (0.5 + 0.3 * np.sin(2 * np.pi * i / 150)))
         main = np.ascontiguousarray(np.concatenate([bic8[:, :cut], sr8[:, cut:]], axis=1))
         cv2.line(main, (cut, 0), (cut, H), (255, 255, 0), 2)
+        # the red box follows the most detailed area of the frame, smoothly
+        tx, ty = most_detailed(hr, zw, zh)
+        a = 0.2 if i else 1.0
+        cx, cy = (1 - a) * cx + a * tx, (1 - a) * cy + a * ty
+        zx = int(np.clip(round((cx - zw / 2) / s) * s, 0, W - zw))
+        zy = int(np.clip(round((cy - zh / 2) / s) * s, 0, H - zh))
         cv2.rectangle(main, (zx - 2, zy - 2), (zx + zw + 1, zy + zh + 1), (255, 80, 80), 2)
         label(main, "Bicubic", (20, 40))
         label(main, name, (W - 20 - 15 * len(name), 40))
         canvas[:H, :W] = main
 
-        # zoom column: the red box, magnified with nearest neighbour (real pixels)
-        for k, (img, title) in enumerate([(bic8, "Bicubic"), (sr8, name), (hr, "Original (HR)")]):
-            crop = np.ascontiguousarray(img[zy:zy + zh, zx:zx + zw])
-            z = np.ascontiguousarray(cv2.resize(crop, (ZW, ZH), interpolation=cv2.INTER_NEAREST))
-            label(z, f"{title}  ({args.zoom}x zoom)", (14, 34), 0.8)
+        # zoom column: the red box, magnified with nearest neighbour (real pixels), top to bottom
+        # 1 the low-res input the model receives, 2 bicubic, 3 our model, 4 the real HR target
+        lr_crop = lr[zy // s:(zy + zh) // s, zx // s:(zx + zw) // s]
+        panels = [(lr_crop, f"1  Input: low-res image (x{s} smaller)"),
+                  (bic8[zy:zy + zh, zx:zx + zw], "2  Bicubic: classic enlargement"),
+                  (sr8[zy:zy + zh, zx:zx + zw], f"3  Our model: {name}"),
+                  (hr[zy:zy + zh, zx:zx + zw], "4  Target: real high-res image")]
+        for k, (crop, title) in enumerate(panels):
+            z = np.ascontiguousarray(cv2.resize(np.ascontiguousarray(crop), (ZW, ZH),
+                                                interpolation=cv2.INTER_NEAREST))
+            label(z, title, (14, 32), 0.75)
             canvas[k * ZH:(k + 1) * ZH, W:W + ZW] = z
             cv2.line(canvas, (W, k * ZH), (CW, k * ZH), (90, 90, 90), 2)
         cv2.line(canvas, (W, 0), (W, CH), (90, 90, 90), 2)

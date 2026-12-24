@@ -24,6 +24,7 @@
 \usepackage{subcaption}
 \usepackage[section]{placeins}
 
+\setlength{\emergencystretch}{2em}
 \newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
 % Generated results. Local build from report/: ../results ; Overleaf: results
 \newcommand{\resdir}{../results}
@@ -43,11 +44,29 @@
 \maketitle
 
 \begin{abstract}
-\todo{Write last (150--250 words): problem (real-time $\times2$/$\times4$ SR on a laptop
-CPU under a parameter/FLOP budget); approach (Budgeted EdgeSR, a re-parameterizable CNN
-folded to plain $3\times3$ convolutions); data (DIV2K, four/five test sets); headline result
-vs.\ bicubic and FLOP-matched FSRCNN with latency; one-sentence takeaway.}
+Real-time super-resolution (SR) on an ordinary laptop CPU needs a network that is both small
+and fast in practice, not only in FLOPs. We present \emph{Budgeted EdgeSR}, a $\times2$/$\times4$
+SR network of 24K--32K parameters that works on the low-resolution grid, upsamples with a pixel
+shuffle, adds a bicubic skip, and is built from $3\times3$ blocks that can be trained with extra
+re-parameterizable branches and folded back into plain convolutions. All models are trained with
+one recipe (DIV2K, 100k steps) and evaluated with one evaluator on Set5, Set14, B100 and
+Urban100 and timed on one Intel i7-4910MQ laptop. Our bicubic reference reproduces published
+values within 0.01\,dB on every set once a single grayscale image is accounted for. At
+$\times4$, Budgeted EdgeSR reaches 30.82\,dB on Set5 and 24.71\,dB on Urban100, $+1.27$ and
+$+0.95$\,dB above an FSRCNN with the same FLOPs, while running 1.5$\times$ faster (94\,ms per
+720p frame on one thread, 40\,ms or 25\,FPS on four). At $\times2$ it gains $+1.95$\,dB on
+Set5 and $+2.05$\,dB on Urban100 over FSRCNN at half its latency. Training-time branches do
+not help at this size: the plain variant is equal or better by 0.03--0.15\,dB, and a Sobel
+edge loss changes PSNR by at most 0.01\,dB. A width/depth study shows that
+smaller variants (C24B2, C16B4) reach the 30\,FPS target at $\times4$ on four threads
+(31--32\,ms per 720p frame) for about 0.2\,dB less quality; no configuration is real-time on one
+thread, and $\times2$ at 720p remains out of reach on this CPU. Exporting to ONNX Runtime, with
+the bicubic skip rewritten as an exact fixed convolution, speeds EdgeSR up by 1.2--1.9$\times$ and
+brings the C24B2 variant to 55\,ms on one thread.
 \end{abstract}
+
+\noindent\textbf{Code, trained models and all results:} \url{https://github.com/mohammed-mahmoud-saad/Lightweight-Real-time-Super-Resolution-for-Laptop-Deployment}
+
 
 % ============================================================
 \section{Introduction}
@@ -75,8 +94,14 @@ Three research questions structure the study: \textbf{RQ1}, whether multi-branch
 improves quality at a fixed deployed size; \textbf{RQ2}, whether a training-only Sobel
 gradient loss recovers useful detail; and \textbf{RQ3}, which model gives the best
 quality--latency balance against the real-time target.
-\todo{One paragraph of findings: the answers to RQ1--RQ3 in one sentence each, with the
-headline numbers.}
+Our findings are: (RQ1) at 24K--32K parameters, training with re-parameterizable
+branches does \emph{not} improve quality; the plain model is equal or slightly better on every
+test set and both scales, and trains 1.5$\times$ faster. (RQ2) A Sobel gradient loss leaves
+PSNR unchanged ($\le$0.01\,dB). (RQ3) Budgeted EdgeSR dominates both FSRCNN baselines in
+quality \emph{and} measured latency; at $\times4$ it runs at 25\,FPS on four threads (40\,ms per
+720p frame); the width/depth study shows that two smaller variants reach 30\,FPS on four
+threads for about 0.2\,dB, while no configuration is real-time on one thread and $\times2$ at
+720p, with four times the input pixels, stays at about 9\,FPS.
 
 % ============================================================
 \section{Related Work}
@@ -84,10 +109,8 @@ headline numbers.}
 \paragraph{Lightweight CNNs for SR.} FSRCNN \citep{dong2016fsrcnn} moved all computation to
 the LR grid and upsampled with a final transposed convolution; ESPCN \citep{shi2016espcn}
 replaced it with sub-pixel convolution (pixel shuffle), which most efficient models still use.
-Later lightweight designs improve quality per parameter with residual feature distillation
-(RFDN, \citealp{liu2020rfdn}), enhanced and feature-refined CNNs
-\citep{tian2020lesrcnn,liu2023frn}, sub-pixel sampling \citep{zeng2024ssn} and hierarchical
-attention \citep{mao2025hefamn}. These models are usually compared by parameters and FLOPs;
+Later lightweight designs such as RFDN \citep{liu2020rfdn} improve quality per parameter
+with residual feature distillation. These models are usually compared by parameters and FLOPs;
 we additionally measure CPU latency, which FLOPs do not predict well.
 
 \paragraph{Structural re-parameterization.} RepVGG \citep{ding2021repvgg} trains a
@@ -99,8 +122,8 @@ budget and tests (RQ1) whether the training-time branches still help at that siz
 
 \paragraph{Efficiency benchmarks (2023--2026).} The NTIRE 2024 and 2025 efficient-SR
 challenges \citep{ren2024ntire,ren2025ntire} rank submissions by runtime, parameters and FLOPs
-under a fixed quality floor; SPAN \citep{wan2024span} and SAFMN \citep{sun2023safmn} are
-representative efficient designs from this period. The AIM 2025 study
+under a fixed quality floor; SPAN \citep{wan2024span} is a
+representative efficient design from this period. The AIM 2025 study
 \citep{longarela2025aim} extends the comparison to perceptual quality. We adopt their
 practice of reporting quality together with measured runtime, but on a laptop CPU instead of
 a GPU.
@@ -112,7 +135,7 @@ a GPU.
 (Figure~\ref{fig:arch}): a $3\times3$ stem ($3\to C$) with PReLU, $B$ RepBlocks with $C$
 channels, a $3\times3$ head ($C\to3s^2$), pixel shuffle \citep{shi2016espcn} to the HR grid,
 and a global bicubic skip, so the network learns only the residual over bicubic. The final
-configuration is $C=24$, $B=4$ \todo{confirm from B's final runs / RQ3}. The output is
+configuration is $C=24$, $B=4$. The output is
 clipped to $[0,1]$ only at evaluation.
 
 \paragraph{Re-parameterization.} During training a RepBlock sums a $3\times3$ convolution, a
@@ -126,8 +149,8 @@ b_{\text{deploy}} = b_3 + b_1 ,
 where $\operatorname{pad}_{3\times3}$ places the $1\times1$ kernel at the centre tap and
 $I_{3\times3}$ is the identity kernel. The deployed models have 24{,}228 ($\times2$) and
 32{,}040 ($\times4$) parameters and 3.14 / 4.16\,GFLOPs at LR $256\times256$. Folding is
-verified on trained weights to $\max|\Delta|\le3.6\times10^{-7}$ \todo{update with final
-checkpoints}.
+verified on the final trained weights: the folded and unfolded networks differ by at most
+$9.5\times10^{-7}$ (\texttt{tools/export\_folded.py}).
 
 \paragraph{Loss.} The pixel loss is L1. Variant P2 adds a training-only gradient loss
 \begin{equation}
@@ -144,7 +167,7 @@ $48\times48$ LR patches with the eight flips/rotations, cosine decay to $10^{-6}
 best PSNR-Y on the 100 DIV2K validation images, evaluated every 5{,}000 steps, is kept.
 All hyperparameters are stored with each run in \texttt{experiments/<run>/config.yaml}.
 
-\begin{figure}[h]
+\begin{figure}[!htbp]
 \centering
 \IfFileExists{figures/b_reparam_folding.png}{\includegraphics[width=0.7\linewidth]{figures/b_reparam_folding.png}}{\todo{architecture figure}}
 \caption{One RepBlock in its training form (left: $3\times3$, $1\times1$ and identity
@@ -163,8 +186,8 @@ selection. Every pair is checked (HR mod-cropped to $s$ must equal $s$ times the
 per-image manifests record sizes and SHA-256 checksums. Testing uses Set5
 \citep{bevilacqua2012set5}, Set14 \citep{zeyde2010set14}, B100 \citep{martin2001bsd} and
 Urban100 \citep{huang2015urban100} from the EDSR benchmark package, 219 images per scale.
-\todo{Manga109 \citep{matsui2017manga109}: access granted and added / or not granted and
-dropped.} Test-set LR images are produced with a MATLAB-compatible antialiased bicubic that is
+Manga109 requires an approved access request and was not
+available to us in time, so it is not reported. Test-set LR images are produced with a MATLAB-compatible antialiased bicubic that is
 bit-identical to BasicSR's. All datasets are used for non-commercial research as their terms
 require; no image is stored in the repository (\texttt{DATA\_SOURCES.md}).
 
@@ -191,7 +214,7 @@ require; no image is stored in the repository (\texttt{DATA\_SOURCES.md}).
   ($\times4$).
 \end{itemize}
 
-\begin{table}[h]
+\begin{table}[!htbp]
 \centering
 \caption{Bicubic reproduction: our measurement vs.\ published values (ECBSR, Table 1).
 PSNR (dB) / SSIM on Y, border $s$ shaved.}
@@ -223,14 +246,33 @@ $\times4$\\[2pt]
 \section{Results}
 \label{sec:results}
 
-\paragraph{Main comparison.} \todo{2--3 sentences once Table~\ref{tab:main} is complete:
-ranking at each scale, gain over bicubic and over FLOP-matched FSRCNN, latency vs.\ 33.3\,ms.}
+\paragraph{Main comparison.} Table~\ref{tab:main} gives the final results. Budgeted EdgeSR
+is the best model on every test set at both scales. At $\times4$ the plain variant (P0) reaches
+30.82\,dB on Set5, $+2.39$\,dB over bicubic and $+1.27$\,dB over FSRCNN-B2, which has the same
+FLOPs (4.13 vs.\ 4.16\,G) and parameters (31.9K vs.\ 32.0K). The gain is largest on Urban100
+($+0.95$\,dB over B2), whose regular structures benefit most from the learned residual. At
+$\times2$ EdgeSR gains $+1.95$\,dB (Set5) and $+2.05$\,dB (Urban100) over FSRCNN at almost
+identical cost (3.14 vs.\ 3.19\,GFLOPs). Even the single-channel FSRCNN reference, which is
+trained directly on the evaluated Y channel, stays 1.1\,dB below EdgeSR on Set5.
 
-\begin{table}[h]
+EdgeSR is also the fastest learned model (Figure~\ref{fig:pareto}). At $\times4$ it needs
+94\,ms per 720p frame on one thread and 40\,ms on four (25\,FPS), 1.5$\times$ faster than the
+FLOP-matched B2 (145 / 61\,ms) and faster than the smaller FSRCNN (112 / 48\,ms). Equal FLOPs
+therefore do not mean equal speed: FSRCNN's $9\times9$ transposed convolution maps poorly to CPU
+kernels, whereas EdgeSR consists only of $3\times3$ convolutions and a pixel shuffle. At
+$\times2$ the 720p output requires a $640\times360$ input, four times the pixels of $\times4$,
+and latency grows accordingly (268 / 116\,ms for EdgeSR, 558 / 223\,ms for FSRCNN). For a
+$512\times512$ output ($\times2$ from $256\times256$), EdgeSR runs in 30\,ms on four threads
+(Table~\ref{tab:eff}). The bicubic row is our NumPy implementation of MATLAB's
+\texttt{imresize}, used as the quality reference; its latency is not that of an optimized
+interpolation kernel.
+
+\begin{table}[!htbp]
 \centering
-\caption{Main comparison under one protocol. PSNR (dB) / SSIM on Y, border $s$ shaved, float
-path, best PSNR per column in bold; latency in ms (median / p95, model only, batch 1, FP32,
-720p output) on the declared machine; GFLOPs at LR $256\times256$.}
+\caption{Final comparison under one protocol. PSNR (dB) / SSIM on Y, border $s$ shaved, float
+path, best PSNR per column in bold; latency in ms (median / p95 over 3 sessions $\times$ 200
+runs, model only, batch 1, FP32, 720p output) on the Intel i7-4910MQ; GFLOPs at LR
+$256\times256$. FSRCNN (Y) is the single-channel reference and was not timed.}
 \label{tab:main}
 \small $\times2$\\[2pt]
 \resizebox{\linewidth}{!}{\resultfile{\resdir/x2/matched.tex}{tools/assemble\_comparison.py --scale 2}}\\[8pt]
@@ -238,7 +280,7 @@ $\times4$\\[2pt]
 \resizebox{\linewidth}{!}{\resultfile{\resdir/x4/matched.tex}{tools/assemble\_comparison.py --scale 4}}
 \end{table}
 
-\begin{figure}[h]
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}{0.49\linewidth}\centering
 \resultfig{\resdir/x2/figures/quality_latency.pdf}{\linewidth}{tools/assemble\_comparison.py --scale 2}
@@ -248,35 +290,181 @@ $\times4$\\[2pt]
 \resultfig{\resdir/x4/figures/quality_latency.pdf}{\linewidth}{tools/assemble\_comparison.py --scale 4}
 \caption{$\times4$}
 \end{subfigure}
-\caption{Quality vs.\ single-thread latency (720p output, log scale); the dashed line is the
-33.3\,ms (30\,FPS) target.}
+\caption{Quality (Set5) vs.\ single-thread latency (720p output, log scale). The dashed line is
+the 33.3\,ms (30\,FPS) target. EdgeSR (P0, P1) is up and to the left of both FSRCNN variants:
+better and faster.}
 \label{fig:pareto}
 \end{figure}
 
-\begin{figure}[h]
+\paragraph{Qualitative results.} Figure~\ref{fig:qual} shows the Urban100 images with the
+largest and the smallest EdgeSR gain over bicubic, chosen automatically from the per-image
+results. On the facade grid of \emph{img043} bicubic blurs the bars into each other and
+FSRCNN-B2 sharpens them but leaves ringing along the edges, while EdgeSR restores clean,
+straight bars ($+5.0$\,dB over bicubic at $\times4$, $+8.3$\,dB at $\times2$). The failure case
+\emph{img070} contains detail far below the LR resolution (columns, railings and people at a
+distance); no method recovers it, and EdgeSR improves on bicubic by only 0.37\,dB.
+
+\begin{figure}[!htbp]
 \centering
-\todo{qualitative figure from tools/make\_figure.py with all final models}
-\caption{\todo{Describe exactly what is shown, including failure cases.}}
+\resultfig{\resdir/x4/figures/Urban100_img043.pdf}{\linewidth}{scripts/m3\_eval.sh}\\[2pt]
+\resultfig{\resdir/x4/figures/Urban100_img070.pdf}{\linewidth}{scripts/m3\_eval.sh}
+\caption{$\times4$ results on Urban100. Top: \emph{img043}, the largest EdgeSR gain (bicubic
+22.10\,dB, FSRCNN-B2 23.67\,dB, EdgeSR-P1 27.10\,dB). Bottom: \emph{img070}, the smallest gain
+(21.50, 21.70, 21.87\,dB): fine detail lost in the LR input cannot be recovered by any of the
+models. PSNR/SSIM below each crop are for the whole image.}
 \label{fig:qual}
 \end{figure}
 
 \subsection{Ablation Studies}
 \label{sec:ablation}
-\todo{RQ1 table: P0 vs.\ P1 at $\times2$, 20k steps, seeds 0--2, mean $\pm$ std. RQ2 table:
-$\lambda_g\in\{0,0.01,0.05\}$. RQ3: FLOP budget $C\times B$ grid with 4-thread latency.}
+\paragraph{RQ1: training-time branches.} Table~\ref{tab:rq1} compares the plain model (P0)
+with the re-parameterized one (P1), which is folded to the identical deployed network, so both
+have the same parameters, FLOPs and latency. In the 20k-step screening (Student B, three
+seeds), P0 is better by 0.29\,dB at $\times2$, well outside the seed spread (0.02 and
+0.12\,dB). With the full 100k-step budget the gap shrinks to 0.05--0.07\,dB on DIV2K-val and
+0.03--0.15\,dB on the test sets, but P0 stays ahead everywhere. At this size the extra branches
+do not help; they only make training slower (2.94 vs.\ 1.87\,h at $\times2$, 4.03 vs.\ 2.63\,h at
+$\times4$). The deployed networks have the same speed, as expected (Table~\ref{tab:main}); the
+small differences at LR $256\times256$ (Table~\ref{tab:eff}) are measurement variation between
+sessions.
+
+\begin{table}[!htbp]
+\centering
+\caption{RQ1, plain (P0) vs.\ re-parameterized and folded (P1), PSNR-Y in dB. Screening runs
+use Student B's validation subset (DIV2K 0801--0810, mean $\pm$ std over seeds); final runs use
+all 100 DIV2K-val images and the test sets.}
+\label{tab:rq1}
+\small\resultfile{\resdir/ablation/rq1.tex}{tools/ablation\_tables.py}
+\end{table}
+
+\paragraph{RQ2: gradient loss.} Adding the Sobel gradient loss of Eq.~\eqref{eq:loss} to P1
+changes validation PSNR by $+0.00$ and $+0.01$\,dB for $\lambda_g=0.01$ and $0.05$
+(Table~\ref{tab:rq2}), below the seed spread of P1 (0.12\,dB). Because the gain is negligible and
+P0 is the better base model, the final models use the L1 loss only.
+
+\begin{table}[!htbp]
+\centering
+\caption{RQ2, gradient loss (P2 = P1 + $\lambda_g$ Sobel loss), $\times2$, 20k steps, seed 0,
+PSNR-Y on DIV2K 0801--0810.}
+\label{tab:rq2}
+\small\resultfile{\resdir/ablation/rq2.tex}{tools/ablation\_tables.py}
+\end{table}
+
+\paragraph{RQ3: width and depth.} Table~\ref{tab:rq3} and Figure~\ref{fig:rq3} vary the
+width $C$ and depth $B$ of the plain model around our $C=24$, $B=4$ (all at $\times4$, 20k steps,
+timed in one session). Latency grows almost linearly with FLOPs, and quality shows clearly
+diminishing returns: tripling the cost from 2.17 to 6.76\,GFLOPs (C16B4 to C32B4) adds only
+0.28\,dB. Width and depth trade evenly: C16B4 and C24B2 have the same latency (76 / 75\,ms on one
+thread) and the same quality (29.19 / 29.16\,dB). Both reach the real-time target on four
+threads, with a median of 31.8 and 30.6\,ms per 720p frame (31--33\,FPS), at a cost of about
+0.2\,dB against C24B4 (39.5\,ms). Going larger, C24B6 and C32B4 gain 0.10--0.11\,dB for 20--26\,\%
+more latency. On one thread no configuration comes close to 33.3\,ms (75\,ms at best), so
+single-thread real time needs runtime optimizations rather than a smaller network.
+The p95 latency of the two small models (36 and 48\,ms) is above the target, so a few frames
+would still be late.
+
+\begin{table}[!htbp]
+\centering
+\caption{RQ3, width $C$ and depth $B$ of Budgeted EdgeSR (plain, $\times4$, 20k steps, PSNR-Y on
+all 100 DIV2K-val images) with measured 720p latency.}
+\label{tab:rq3}
+\small\resultfile{\resdir/ablation/rq3.tex}{tools/ablation\_tables.py}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\resultfig{\resdir/ablation/rq3_budget.pdf}{0.6\linewidth}{tools/ablation\_tables.py}
+\caption{RQ3: quality vs.\ 720p latency for the $C\times B$ grid at $\times4$; dashed line:
+33.3\,ms.}
+\label{fig:rq3}
+\end{figure}
+
+\subsection{Stretch Goal: ONNX Runtime Deployment}
+\label{sec:onnx}
+As the stretch goal of our proposal, we exported the models to ONNX (opset 17) and ran them
+with ONNX Runtime 1.20.1 on the same CPU (\texttt{tools/onnx\_benchmark.py}). A direct export
+of Budgeted EdgeSR was about three times \emph{slower} than PyTorch, because ONNX Runtime's
+cubic \texttt{Resize} operator, which implements the bicubic skip, is slow. We therefore export
+a \emph{deployment form}: an integer-scale bicubic upsample (PyTorch convention, $a=-0.75$,
+clamped borders) is exactly a replicate pad and one fixed $5\times5$ depthwise convolution from
+3 to $3s^2$ channels followed by a pixel shuffle, and since the network's head also ends in
+$3s^2$ channels, skip and residual are added \emph{before} a single shared pixel shuffle. The
+outputs equal those of the trained model to $\max|\Delta|\le1.0\times10^{-6}$.
+
+Table~\ref{tab:onnx} times PyTorch, the deployment form in PyTorch, and ONNX Runtime in one
+session (interleaved, so machine drift affects all three equally; absolute values in this
+session are about 10\,\% higher than in Table~\ref{tab:main}). ONNX Runtime speeds up every
+model, by 1.2--1.9$\times$. For EdgeSR on four threads, most of the gain already comes from the
+deployment form itself (55.6\,$\rightarrow$\,46.7\,ms in PyTorch), not from the runtime
+(45.5\,ms). The real-time variant C24B2 runs at 31.8\,ms (31\,FPS) on four threads and
+54.9\,ms (18\,FPS) on one thread, down from 102\,ms; EdgeSR remains faster than both FSRCNN
+variants under ONNX Runtime as well. At $\times2$ (Table~\ref{tab:onnx}, bottom) ONNX Runtime
+brings EdgeSR-P0 from 313 to 246\,ms on one thread and from 159 to 143\,ms on four.
+
+\begin{table}[!htbp]
+\centering
+\caption{Stretch goal: PyTorch eager vs.\ ONNX Runtime, 720p output, median / p95 ms over
+3 sessions $\times$ 100 runs, batch 1, FP32; ``deploy'' is EdgeSR's deployment form in PyTorch
+(median); speed-up = PyTorch / ONNX Runtime; FPS from the ONNX Runtime median; max $|\Delta|$
+between ONNX Runtime and the trained PyTorch model.}
+\label{tab:onnx}
+\small $\times4$\\[2pt]
+\resizebox{\linewidth}{!}{\resultfile{\resdir/onnx/x4/onnx.tex}{tools/onnx\_benchmark.py --scale 4}}\\[8pt]
+$\times2$\\[2pt]
+\resizebox{0.95\linewidth}{!}{\resultfile{\resdir/onnx/x2/onnx.tex}{tools/onnx\_benchmark.py --scale 2}}
+\end{table}
 
 % ============================================================
 \section{Discussion \& Limitations}
 \label{sec:discussion}
-\todo{What worked, what did not, and why. Limitations to state: CPU-only timing on one
-laptop; eager PyTorch without ONNX/quantization; 100k-step CPU budget; bicubic degradation
-only (no real-world blur/noise); PSNR/SSIM only (no perceptual metric); Manga109 status;
-single seed for final models.}
+\paragraph{What worked.} Two design choices explain most of the gain over FSRCNN. The
+bicubic skip lets the network learn only the residual, which is a much easier target for a
+24K-parameter model; its validation curve rises smoothly from the first evaluation, whereas
+FSRCNN's fluctuates by more than 1\,dB for 50k steps and is even below bicubic at step 15k
+(Figure~\ref{fig:curves}). Pixel shuffle replaces FSRCNN's $9\times9$ transposed convolution,
+which is the main reason EdgeSR is faster at the same FLOPs. Our protocol was also reliable: the
+bicubic reference matches published values within 0.01\,dB once the single-channel
+\emph{bridge} image of Set14 is accounted for, and all models share one training script, one
+evaluator and one timing session.
+
+\paragraph{What did not work.} Re-parameterization (RQ1) and the gradient loss (RQ2) gave no
+benefit. A likely reason is that a $1\times1$ branch and an identity add little new expressive
+power to a $3\times3$ convolution when the network is this narrow and the bicubic skip already
+carries the low frequencies. ECBSR \citep{zhang2021ecbsr}, which reports gains from
+re-parameterization at a similar width, uses richer branches (expand-and-squeeze $1\times1$--$3\times3$
+paths and fixed Sobel/Laplacian filters); our blocks have only a $1\times1$ branch and the
+identity. Our single-channel FSRCNN reference is 0.4--1.0\,dB below the published
+FSRCNN, because the original used its own, much longer training recipe while we keep one recipe
+for all models; this affects the absolute FSRCNN numbers but not the comparison.
+
+\paragraph{Limitations.}
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \textbf{Real-time target.} One-thread latency (94\,ms for C24B4, 75\,ms for the smallest
+  variants at $\times4$) is well above the 33.3\,ms budget; 30\,FPS is reached only on four threads
+  with the smaller C24B2/C16B4 variants, whose p95 still exceeds it, and $\times2$ at 720p is far
+  from it on this CPU. The RQ3 variants were trained for 20k steps only.
+  \item \textbf{One machine, FP32.} All timings come from one 2014 laptop CPU in FP32; besides
+  eager PyTorch we tested only ONNX Runtime (Section~\ref{sec:onnx}), not INT8 quantization or
+  other runtimes, and absolute latencies vary by about 10\,\% between sessions on this laptop.
+  \item \textbf{Training budget.} 100k steps on a CPU is short by SR standards; longer training
+  would raise all learned models.
+  \item \textbf{Degradation and metrics.} Only bicubic downscaling is modelled (no blur, noise
+  or compression), and quality is measured with PSNR/SSIM only, without a perceptual metric.
+  \item \textbf{Data and seeds.} Manga109 is missing; final models use one seed (the seed spread
+  is measured only in the 20k-step screening).
+\end{itemize}
 
 % ============================================================
 \section{Conclusion}
 \label{sec:conclusion}
-\todo{2--4 sentences.}
+Budgeted EdgeSR, a 24K--32K-parameter network of plain $3\times3$ convolutions with a bicubic
+skip and pixel shuffle, beats an FLOP-matched FSRCNN by about 1.3\,dB at $\times4$ and 2\,dB at
+$\times2$ while running 1.5--2$\times$ faster on a laptop CPU, and reaches 25\,FPS for 720p output
+at $\times4$ on four threads. Training-time re-parameterization and a gradient loss did not
+improve this small model, so the plain variant is the one to deploy. On four threads a smaller
+variant (C24B2) reaches 30\,FPS for about 0.2\,dB; ONNX Runtime with an exact convolutional bicubic
+skip brings it to 55\,ms on a single thread, so single-thread real time would still need INT8
+quantization or a faster CPU.
 
 \section*{Individual Contributions}
 \label{sec:contributions}
@@ -286,18 +474,49 @@ repository. \textbf{Student B (Mohamed Mostafa Mahmoud):} Budgeted EdgeSR, re-pa
 and its verification, the proposed-model training runs and ablations. \textbf{Student C
 (Bavly Ehab William):} evaluation protocol and shared evaluator, timing harness, matched
 comparison, ablation tables and figures, demo packaging and report assembly.
-\todo{all three confirm; must match the peer-evaluation form.}
+
 
 \paragraph{AI-use disclosure.} Code scaffolding, debugging and report drafting were
 AI-assisted (Claude). All experiments were run, checked and reported by the team.
 
-\bibliographystyle{unsrtnat}
-\bibliography{references}
 
 \appendix
 \section{Additional Results}
 \label{sec:appendix}
-\todo{Training curves of all final runs; per-set tables with SSIM; extra qualitative
-examples.}
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{0.49\linewidth}\centering
+\resultfig{\resdir/x2/figures/training_curves.pdf}{\linewidth}{tools/plot\_curves.py --scale 2}
+\caption{$\times2$}
+\end{subfigure}\hfill
+\begin{subfigure}{0.49\linewidth}\centering
+\resultfig{\resdir/x4/figures/training_curves.pdf}{\linewidth}{tools/plot\_curves.py --scale 4}
+\caption{$\times4$}
+\end{subfigure}
+\caption{Validation PSNR-Y on all 100 DIV2K-val images every 5{,}000 steps for the final
+100k-step runs; circles mark the selected checkpoints and the dashed line is bicubic.}
+\label{fig:curves}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\caption{Full latency results (ms, median / p95) at both input sizes and thread counts.}
+\label{tab:eff}
+\small $\times2$\\[2pt]
+\resizebox{\linewidth}{!}{\resultfile{\resdir/x2/efficiency.tex}{tools/benchmark.py --scale 2}}\\[8pt]
+$\times4$\\[2pt]
+\resizebox{\linewidth}{!}{\resultfile{\resdir/x4/efficiency.tex}{tools/benchmark.py --scale 4}}
+\end{table}
+
+
+\begin{sloppypar}\paragraph{Reproducing.} The repository (\url{https://github.com/mohammed-mahmoud-saad/Lightweight-Real-time-Super-Resolution-for-Laptop-Deployment}) is public; its \texttt{README.md} lists every command; in short:
+\texttt{scripts/download\_data.sh}, \texttt{tools/prepare\_data.py --scales 2 4}, the training
+configs in \texttt{configs/}, then \texttt{scripts/m3\_eval.sh} and
+\texttt{tools/ablation\_tables.py}. Trained models, configs, logs and every generated table are
+committed in \texttt{experiments/} and \texttt{results/}.\end{sloppypar}
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
 
 \end{document}

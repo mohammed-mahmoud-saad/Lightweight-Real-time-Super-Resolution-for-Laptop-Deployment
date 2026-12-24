@@ -1,0 +1,13 @@
+\begin{tabular}{@{}lrrcccc@{}}
+\toprule
+& & & \multicolumn{2}{c}{LR 256$\times$256} & \multicolumn{2}{c}{720p output} \\
+\textbf{Method} & \textbf{Params} & \textbf{GFLOPs} & 1 thr & 4 thr & 1 thr & 4 thr \\
+\midrule
+C16B4 & 16.8K & 2.17 & 107.9 / 127.4 & 43.1 / 59.3 & 75.7 / 85.0 & 31.8 / 47.6 \\
+C32B4 & 51.9K & 6.76 & 151.3 / 160.9 & 62.9 / 71.2 & 118.5 / 127.5 & 50.8 / 61.4 \\
+C24B2 & 21.6K & 2.80 & 86.2 / 98.7 & 36.3 / 41.5 & 75.0 / 76.4 & 30.6 / 36.0 \\
+C24B6 & 42.5K & 5.52 & 131.8 / 140.9 & 56.1 / 65.0 & 112.6 / 117.5 & 49.2 / 60.9 \\
+C24B4 & 32.0K & 4.16 & 119.0 / 133.6 & 58.2 / 75.9 & 93.9 / 106.5 & 39.5 / 45.4 \\
+\bottomrule
+\end{tabular}
+% x4; latency in ms as median / p95 over 3 sessions x 200 runs (bicubic: 20 runs); batch 1, FP32; CPU: Intel(R) Core(TM) i7-4910MQ CPU @ 2.90GHz
