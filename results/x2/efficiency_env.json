@@ -6,7 +6,7 @@
   "platform": "Linux-5.4.0-150-generic-x86_64-with-glibc2.27",
   "cpu": "Intel(R) Core(TM) i7-4910MQ CPU @ 2.90GHz",
   "torch_threads": 4,
-  "git_commit": "3fac511",
+  "git_commit": "00f2246",
   "protocol": "x2; latency in ms as median / p95 over 3 sessions x 200 runs (bicubic: 20 runs); batch 1, FP32; CPU: Intel(R) Core(TM) i7-4910MQ CPU @ 2.90GHz",
   "threads": [
     1,

@@ -1,0 +1,13 @@
+{
+  "model": "EdgeSR-P1",
+  "params": 24228,
+  "scale": 2,
+  "threads": 4,
+  "frames": 900,
+  "source": "0828.png, 0897.png",
+  "output": "1280x720",
+  "latency_ms_median": 118.17,
+  "latency_ms_p95": 131.32,
+  "fps_median": 8.46,
+  "psnr_gain_db_mean": 3.521
+}
