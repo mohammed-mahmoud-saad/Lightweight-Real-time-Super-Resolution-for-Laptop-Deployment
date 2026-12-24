@@ -21,9 +21,15 @@ Output: results/demo/demo_x{s}_<label>.mp4 and a .json with latency/PSNR statist
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
+
+# The demo's own image work (NumPy resize, OpenCV drawing) runs between model calls. Keep it on
+# one thread, so idle BLAS/OpenCV worker threads do not compete with PyTorch's threads and
+# inflate the latency shown on screen.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import cv2
 import numpy as np
@@ -133,6 +139,7 @@ def main():
     args = ap.parse_args()
 
     torch.set_num_threads(args.threads)
+    cv2.setNumThreads(1)
     s = args.scale
     name, model, n_params, color = load_method(args.model, s)
     if model is None:

@@ -1,0 +1,255 @@
+== 1/7 fold Budgeted EdgeSR (deployment form) ==
+edgesr_p1_x2: 26,628 training params -> 24,228 deployed, folding max |diff| = 8.9e-07 -> experiments/edgesr_p1_x2/model_folded.pt
+edgesr_p1_x4: 34,440 training params -> 32,040 deployed, folding max |diff| = 9.5e-07 -> experiments/edgesr_p1_x4/model_folded.pt
+edgesr_p0_x2: 24,228 training params -> 24,228 deployed, folding max |diff| = 0.0e+00 -> experiments/edgesr_p0_x2/model_folded.pt
+edgesr_p0_x4: 32,040 training params -> 32,040 deployed, folding max |diff| = 0.0e+00 -> experiments/edgesr_p0_x4/model_folded.pt
+== 2/7 quality on all test sets ==
+note: skipping sets not prepared: ['Manga109']
+       Bicubic | Set5       |  33.69 dB | 0.9307 | 5 imgs
+       Bicubic | Set14      |  30.33 dB | 0.8702 | 14 imgs
+       Bicubic | B100       |  29.56 dB | 0.8437 | 100 imgs
+       Bicubic | Urban100   |  26.88 dB | 0.8408 | 100 imgs
+        FSRCNN | Set5       |  35.15 dB | 0.9446 | 5 imgs
+        FSRCNN | Set14      |  31.49 dB | 0.8970 | 14 imgs
+        FSRCNN | B100       |  30.61 dB | 0.8786 | 100 imgs
+        FSRCNN | Urban100   |  27.97 dB | 0.8698 | 100 imgs
+     EdgeSR-P0 | Set5       |  37.10 dB | 0.9573 | 5 imgs
+     EdgeSR-P0 | Set14      |  32.74 dB | 0.9101 | 14 imgs
+     EdgeSR-P0 | B100       |  31.56 dB | 0.8919 | 100 imgs
+     EdgeSR-P0 | Urban100   |  30.02 dB | 0.9044 | 100 imgs
+     EdgeSR-P1 | Set5       |  37.03 dB | 0.9569 | 5 imgs
+     EdgeSR-P1 | Set14      |  32.70 dB | 0.9096 | 14 imgs
+     EdgeSR-P1 | B100       |  31.51 dB | 0.8911 | 100 imgs
+     EdgeSR-P1 | Urban100   |  29.87 dB | 0.9023 | 100 imgs
+
+wrote results/x2/summary.csv, per_image.csv, summary.md, table.tex
+note: skipping sets not prepared: ['Manga109']
+       Bicubic | Set5       |  28.43 dB | 0.8114 | 5 imgs
+       Bicubic | Set14      |  26.09 dB | 0.7051 | 14 imgs
+       Bicubic | B100       |  25.96 dB | 0.6681 | 100 imgs
+       Bicubic | Urban100   |  23.14 dB | 0.6582 | 100 imgs
+        FSRCNN | Set5       |  29.35 dB | 0.8324 | 5 imgs
+        FSRCNN | Set14      |  26.70 dB | 0.7322 | 14 imgs
+        FSRCNN | B100       |  26.44 dB | 0.6967 | 100 imgs
+        FSRCNN | Urban100   |  23.67 dB | 0.6857 | 100 imgs
+     FSRCNN-B2 | Set5       |  29.55 dB | 0.8389 | 5 imgs
+     FSRCNN-B2 | Set14      |  26.84 dB | 0.7358 | 14 imgs
+     FSRCNN-B2 | B100       |  26.52 dB | 0.6992 | 100 imgs
+     FSRCNN-B2 | Urban100   |  23.76 dB | 0.6907 | 100 imgs
+    FSRCNN (Y) | Set5       |  29.72 dB | 0.8441 | 5 imgs
+    FSRCNN (Y) | Set14      |  26.95 dB | 0.7385 | 14 imgs
+    FSRCNN (Y) | B100       |  26.56 dB | 0.7007 | 100 imgs
+    FSRCNN (Y) | Urban100   |  23.83 dB | 0.6936 | 100 imgs
+     EdgeSR-P0 | Set5       |  30.82 dB | 0.8730 | 5 imgs
+     EdgeSR-P0 | Set14      |  27.77 dB | 0.7615 | 14 imgs
+     EdgeSR-P0 | B100       |  27.03 dB | 0.7175 | 100 imgs
+     EdgeSR-P0 | Urban100   |  24.71 dB | 0.7350 | 100 imgs
+     EdgeSR-P1 | Set5       |  30.77 dB | 0.8718 | 5 imgs
+     EdgeSR-P1 | Set14      |  27.73 dB | 0.7601 | 14 imgs
+     EdgeSR-P1 | B100       |  27.00 dB | 0.7165 | 100 imgs
+     EdgeSR-P1 | Urban100   |  24.63 dB | 0.7315 | 100 imgs
+
+wrote results/x4/summary.csv, per_image.csv, summary.md, table.tex
+| Method | Set5 | Set14 | B100 | Urban100 |
+|---|---|---|---|---|
+| Bicubic ours | 33.69 / 0.9307 | 30.33 / 0.8702 | 29.56 / 0.8437 | 26.88 / 0.8408 |
+|  published | 33.68 / 0.9307 | 30.24 / 0.8693 | 29.56 / 0.8439 | 26.88 / 0.8408 |
+|  Δ PSNR | +0.01 | +0.09 | -0.00 | -0.00 |
+
+wrote results/x2/reproduction.md and reproduction.tex
+| Method | Set5 | Set14 | B100 | Urban100 |
+|---|---|---|---|---|
+| Bicubic ours | 28.43 / 0.8114 | 26.09 / 0.7051 | 25.96 / 0.6681 | 23.14 / 0.6583 |
+|  published | 28.43 / 0.8113 | 26.00 / 0.7025 | 25.96 / 0.6682 | 23.14 / 0.6577 |
+|  Δ PSNR | +0.00 | +0.09 | -0.00 | -0.00 |
+| FSRCNN (Y) ours | 29.72 / 0.8441 | 26.95 / 0.7385 | 26.56 / 0.7007 | 23.83 / 0.6936 |
+|  published | 30.70 / 0.8657 | 27.59 / 0.7535 | 26.96 / 0.7128 | 24.60 / 0.7258 |
+|  Δ PSNR | -0.98 | -0.64 | -0.40 | -0.77 |
+
+wrote results/x4/reproduction.md and reproduction.tex
+== 3/7 latency (one session, nothing else running) ==
+     Bicubic | LR 256x256  | 1 thr | median    95.70 ms | p95    99.69 ms |   10.4 FPS | sessions 95.51-96.03
+     Bicubic | LR 256x256  | 4 thr | median    94.54 ms | p95    99.77 ms |   10.6 FPS | sessions 93.98-95.64
+     Bicubic | 720p output | 1 thr | median    82.58 ms | p95    83.83 ms |   12.1 FPS | sessions 78.65-83.09
+     Bicubic | 720p output | 4 thr | median    78.60 ms | p95    84.59 ms |   12.7 FPS | sessions 78.25-83.30
+      FSRCNN | LR 256x256  | 1 thr | median   158.76 ms | p95   172.22 ms |    6.3 FPS | sessions 153.68-160.91
+      FSRCNN | LR 256x256  | 4 thr | median    59.97 ms | p95    65.90 ms |   16.7 FPS | sessions 58.42-61.16
+      FSRCNN | 720p output | 1 thr | median   112.45 ms | p95   117.41 ms |    8.9 FPS | sessions 112.05-113.18
+      FSRCNN | 720p output | 4 thr | median    48.32 ms | p95    53.53 ms |   20.7 FPS | sessions 47.78-48.66
+   FSRCNN-B2 | LR 256x256  | 1 thr | median   195.77 ms | p95   202.54 ms |    5.1 FPS | sessions 188.68-196.79
+   FSRCNN-B2 | LR 256x256  | 4 thr | median    72.24 ms | p95    81.54 ms |   13.8 FPS | sessions 71.63-72.66
+   FSRCNN-B2 | 720p output | 1 thr | median   144.69 ms | p95   151.28 ms |    6.9 FPS | sessions 144.13-145.01
+   FSRCNN-B2 | 720p output | 4 thr | median    60.92 ms | p95    68.13 ms |   16.4 FPS | sessions 60.23-61.28
+   EdgeSR-P0 | LR 256x256  | 1 thr | median   126.08 ms | p95   130.78 ms |    7.9 FPS | sessions 109.52-126.38
+   EdgeSR-P0 | LR 256x256  | 4 thr | median    50.54 ms | p95    55.51 ms |   19.8 FPS | sessions 44.87-51.00
+   EdgeSR-P0 | 720p output | 1 thr | median    94.45 ms | p95    97.97 ms |   10.6 FPS | sessions 94.33-94.57
+   EdgeSR-P0 | 720p output | 4 thr | median    39.59 ms | p95    43.58 ms |   25.3 FPS | sessions 39.43-39.77
+   EdgeSR-P1 | LR 256x256  | 1 thr | median   108.85 ms | p95   129.14 ms |    9.2 FPS | sessions 107.83-125.44
+   EdgeSR-P1 | LR 256x256  | 4 thr | median    44.93 ms | p95    56.07 ms |   22.3 FPS | sessions 43.71-50.24
+   EdgeSR-P1 | 720p output | 1 thr | median    93.78 ms | p95    95.10 ms |   10.7 FPS | sessions 93.74-93.80
+   EdgeSR-P1 | 720p output | 4 thr | median    39.88 ms | p95    44.60 ms |   25.1 FPS | sessions 39.63-40.14
+
+x4; latency in ms as median / p95 over 3 sessions x 200 runs (bicubic: 20 runs); batch 1, FP32; CPU: Intel(R) Core(TM) i7-4910MQ CPU @ 2.90GHz
+wrote results/x4/efficiency.csv, efficiency.md, efficiency.tex
+     Bicubic | LR 256x256  | 1 thr | median    29.53 ms | p95    30.48 ms |   33.9 FPS | sessions 29.02-30.41
+     Bicubic | LR 256x256  | 4 thr | median    29.92 ms | p95    30.33 ms |   33.4 FPS | sessions 28.84-30.26
+     Bicubic | 720p output | 1 thr | median    93.95 ms | p95    95.33 ms |   10.6 FPS | sessions 93.61-94.13
+     Bicubic | 720p output | 4 thr | median    94.04 ms | p95    95.08 ms |   10.6 FPS | sessions 93.77-94.16
+      FSRCNN | LR 256x256  | 1 thr | median   162.13 ms | p95   166.59 ms |    6.2 FPS | sessions 161.69-162.53
+      FSRCNN | LR 256x256  | 4 thr | median    57.03 ms | p95    64.41 ms |   17.5 FPS | sessions 56.51-57.69
+      FSRCNN | 720p output | 1 thr | median   557.62 ms | p95   593.35 ms |    1.8 FPS | sessions 555.21-562.49
+      FSRCNN | 720p output | 4 thr | median   222.62 ms | p95   323.86 ms |    4.5 FPS | sessions 213.72-264.04
+   EdgeSR-P0 | LR 256x256  | 1 thr | median    67.63 ms | p95    69.05 ms |   14.8 FPS | sessions 67.37-68.31
+   EdgeSR-P0 | LR 256x256  | 4 thr | median    29.67 ms | p95    36.20 ms |   33.7 FPS | sessions 29.41-30.22
+   EdgeSR-P0 | 720p output | 1 thr | median   268.43 ms | p95   279.46 ms |    3.7 FPS | sessions 265.32-270.50
+   EdgeSR-P0 | 720p output | 4 thr | median   115.72 ms | p95   127.53 ms |    8.6 FPS | sessions 114.59-117.27
+   EdgeSR-P1 | LR 256x256  | 1 thr | median    66.64 ms | p95    67.43 ms |   15.0 FPS | sessions 66.56-66.70
+   EdgeSR-P1 | LR 256x256  | 4 thr | median    29.50 ms | p95    33.52 ms |   33.9 FPS | sessions 29.40-29.67
+   EdgeSR-P1 | 720p output | 1 thr | median   266.99 ms | p95   280.72 ms |    3.8 FPS | sessions 265.75-268.00
+   EdgeSR-P1 | 720p output | 4 thr | median   114.79 ms | p95   154.41 ms |    8.7 FPS | sessions 114.04-115.91
+
+x2; latency in ms as median / p95 over 3 sessions x 200 runs (bicubic: 20 runs); batch 1, FP32; CPU: Intel(R) Core(TM) i7-4910MQ CPU @ 2.90GHz
+wrote results/x2/efficiency.csv, efficiency.md, efficiency.tex
+== 4/7 matched comparison tables and quality-latency plots ==
+| Method | Params | GFLOPs | Set5 | Set14 | B100 | Urban100 | 720p 1 thr (ms) | 720p 4 thr (ms) |
+|---|---|---|---|---|---|---|---|---|
+| Bicubic | - | - | 33.69 / 0.9307 | 30.33 / 0.8702 | 29.56 / 0.8437 | 26.88 / 0.8408 | 94.0 / 95.3 | 94.0 / 95.1 |
+| FSRCNN | 24.7K | 3.19 | 35.15 / 0.9446 | 31.49 / 0.8970 | 30.61 / 0.8786 | 27.97 / 0.8698 | 557.6 / 593.4 | 222.6 / 323.9 |
+| EdgeSR-P0 | 24.2K | 3.14 | 37.10 / 0.9573 | 32.74 / 0.9101 | 31.56 / 0.8919 | 30.02 / 0.9044 | 268.4 / 279.5 | 115.7 / 127.5 |
+| EdgeSR-P1 | 24.2K | 3.14 | 37.03 / 0.9569 | 32.70 / 0.9096 | 31.51 / 0.8911 | 29.87 / 0.9022 | 267.0 / 280.7 | 114.8 / 154.4 |
+
+wrote results/x2/matched.md, matched.tex, figures/quality_latency.png
+| Method | Params | GFLOPs | Set5 | Set14 | B100 | Urban100 | 720p 1 thr (ms) | 720p 4 thr (ms) |
+|---|---|---|---|---|---|---|---|---|
+| Bicubic | - | - | 28.43 / 0.8114 | 26.09 / 0.7051 | 25.96 / 0.6681 | 23.14 / 0.6583 | 82.6 / 83.8 | 78.6 / 84.6 |
+| FSRCNN | 24.7K | 3.19 | 29.35 / 0.8324 | 26.70 / 0.7321 | 26.44 / 0.6967 | 23.67 / 0.6857 | 112.4 / 117.4 | 48.3 / 53.5 |
+| FSRCNN-B2 | 31.9K | 4.13 | 29.55 / 0.8389 | 26.84 / 0.7358 | 26.52 / 0.6992 | 23.76 / 0.6907 | 144.7 / 151.3 | 60.9 / 68.1 |
+| FSRCNN (Y) | 12.8K | - | 29.72 / 0.8441 | 26.95 / 0.7385 | 26.56 / 0.7007 | 23.83 / 0.6936 | - | - |
+| EdgeSR-P0 | 32.0K | 4.16 | 30.82 / 0.8730 | 27.77 / 0.7615 | 27.03 / 0.7175 | 24.71 / 0.7350 | 94.5 / 98.0 | 39.6 / 43.6 |
+| EdgeSR-P1 | 32.0K | 4.16 | 30.77 / 0.8718 | 27.73 / 0.7601 | 27.00 / 0.7165 | 24.63 / 0.7315 | 93.8 / 95.1 | 39.9 / 44.6 |
+
+wrote results/x4/matched.md, matched.tex, figures/quality_latency.png
+== 5/7 training curves ==
+wrote results/x2/figures/training_curves.png and .pdf
+wrote results/x4/figures/training_curves.png and .pdf
+== 6/7 qualitative figures (Urban100: largest and smallest EdgeSR gain over bicubic) ==
+x2: best gain img043, smallest gain img070
+wrote results/x2/figures/Urban100_img043.png and .pdf  (crop x=0 y=0 size=168)
+wrote results/x2/figures/Urban100_img070.png and .pdf  (crop x=206 y=276 size=192)
+x4: best gain img043, smallest gain img070
+wrote results/x4/figures/Urban100_img043.png and .pdf  (crop x=0 y=0 size=168)
+wrote results/x4/figures/Urban100_img070.png and .pdf  (crop x=206 y=275 size=192)
+== 7/7 demo videos (EdgeSR-P1, 4 threads, 60 s each) ==
+source images: 0828.png, 0849.png, 0860.png, 0897.png
+  frame 30: 37.6 ms (median so far 38.0 ms)
+  frame 60: 37.3 ms (median so far 38.0 ms)
+  frame 90: 38.3 ms (median so far 38.0 ms)
+  frame 120: 38.2 ms (median so far 38.0 ms)
+  frame 150: 38.1 ms (median so far 38.1 ms)
+  frame 180: 38.5 ms (median so far 38.1 ms)
+  frame 210: 41.7 ms (median so far 38.2 ms)
+  frame 240: 39.3 ms (median so far 38.3 ms)
+  frame 270: 39.0 ms (median so far 38.3 ms)
+  frame 300: 44.9 ms (median so far 38.3 ms)
+  frame 330: 38.4 ms (median so far 38.3 ms)
+  frame 360: 36.7 ms (median so far 38.3 ms)
+  frame 390: 37.8 ms (median so far 38.3 ms)
+  frame 420: 37.4 ms (median so far 38.2 ms)
+  frame 450: 38.6 ms (median so far 38.2 ms)
+  frame 480: 36.8 ms (median so far 38.2 ms)
+  frame 510: 46.5 ms (median so far 38.2 ms)
+  frame 540: 41.8 ms (median so far 38.2 ms)
+  frame 570: 39.8 ms (median so far 38.2 ms)
+  frame 600: 49.5 ms (median so far 38.2 ms)
+  frame 630: 38.6 ms (median so far 38.3 ms)
+  frame 660: 36.8 ms (median so far 38.3 ms)
+  frame 690: 39.3 ms (median so far 38.3 ms)
+  frame 720: 56.1 ms (median so far 38.3 ms)
+  frame 750: 38.0 ms (median so far 38.4 ms)
+  frame 780: 37.9 ms (median so far 38.4 ms)
+  frame 810: 35.7 ms (median so far 38.4 ms)
+  frame 840: 38.7 ms (median so far 38.4 ms)
+  frame 870: 37.8 ms (median so far 38.4 ms)
+  frame 900: 37.7 ms (median so far 38.4 ms)
+  frame 930: 39.1 ms (median so far 38.4 ms)
+  frame 960: 39.1 ms (median so far 38.4 ms)
+  frame 990: 36.5 ms (median so far 38.4 ms)
+  frame 1020: 38.9 ms (median so far 38.4 ms)
+  frame 1050: 38.6 ms (median so far 38.4 ms)
+  frame 1080: 39.3 ms (median so far 38.4 ms)
+  frame 1110: 43.7 ms (median so far 38.5 ms)
+  frame 1140: 36.6 ms (median so far 38.4 ms)
+  frame 1170: 37.4 ms (median so far 38.4 ms)
+  frame 1200: 39.1 ms (median so far 38.4 ms)
+  frame 1230: 39.1 ms (median so far 38.4 ms)
+  frame 1260: 37.5 ms (median so far 38.4 ms)
+  frame 1290: 46.4 ms (median so far 38.4 ms)
+  frame 1320: 36.4 ms (median so far 38.4 ms)
+  frame 1350: 37.8 ms (median so far 38.4 ms)
+  frame 1380: 37.0 ms (median so far 38.4 ms)
+  frame 1410: 50.3 ms (median so far 38.5 ms)
+  frame 1440: 41.2 ms (median so far 38.5 ms)
+  frame 1470: 38.7 ms (median so far 38.5 ms)
+  frame 1500: 55.3 ms (median so far 38.5 ms)
+  frame 1530: 37.5 ms (median so far 38.5 ms)
+  frame 1560: 36.9 ms (median so far 38.5 ms)
+  frame 1590: 39.7 ms (median so far 38.5 ms)
+  frame 1620: 38.6 ms (median so far 38.5 ms)
+  frame 1650: 36.3 ms (median so far 38.5 ms)
+  frame 1680: 40.1 ms (median so far 38.5 ms)
+  frame 1710: 37.7 ms (median so far 38.5 ms)
+  frame 1740: 38.3 ms (median so far 38.5 ms)
+  frame 1770: 40.0 ms (median so far 38.5 ms)
+  frame 1800: 48.2 ms (median so far 38.5 ms)
+EdgeSR-P1 x4: median 38.53 ms (25.96 FPS), p95 49.76 ms, mean gain +1.12 dB over 1800 frames -> results/demo/demo_x4_EdgeSR-P1.mp4
+source images: 0828.png, 0897.png
+  frame 30: 111.8 ms (median so far 117.6 ms)
+  frame 60: 114.3 ms (median so far 117.6 ms)
+  frame 90: 110.7 ms (median so far 117.6 ms)
+  frame 120: 115.7 ms (median so far 117.6 ms)
+  frame 150: 115.7 ms (median so far 117.6 ms)
+  frame 180: 115.0 ms (median so far 117.6 ms)
+  frame 210: 112.3 ms (median so far 117.6 ms)
+  frame 240: 117.4 ms (median so far 117.5 ms)
+  frame 270: 119.5 ms (median so far 117.5 ms)
+  frame 300: 115.5 ms (median so far 117.5 ms)
+  frame 330: 117.7 ms (median so far 117.5 ms)
+  frame 360: 119.9 ms (median so far 117.6 ms)
+  frame 390: 113.4 ms (median so far 117.6 ms)
+  frame 420: 115.2 ms (median so far 117.6 ms)
+  frame 450: 115.5 ms (median so far 117.7 ms)
+  frame 480: 118.3 ms (median so far 117.8 ms)
+  frame 510: 131.8 ms (median so far 117.9 ms)
+  frame 540: 117.9 ms (median so far 117.8 ms)
+  frame 570: 130.2 ms (median so far 117.8 ms)
+  frame 600: 118.0 ms (median so far 117.9 ms)
+  frame 630: 118.1 ms (median so far 117.9 ms)
+  frame 660: 114.6 ms (median so far 117.9 ms)
+  frame 690: 112.9 ms (median so far 117.9 ms)
+  frame 720: 115.7 ms (median so far 118.0 ms)
+  frame 750: 119.8 ms (median so far 118.1 ms)
+  frame 780: 121.9 ms (median so far 118.1 ms)
+  frame 810: 125.6 ms (median so far 118.2 ms)
+  frame 840: 117.6 ms (median so far 118.1 ms)
+  frame 870: 117.3 ms (median so far 118.2 ms)
+  frame 900: 114.7 ms (median so far 118.2 ms)
+EdgeSR-P1 x2: median 118.17 ms (8.46 FPS), p95 131.32 ms, mean gain +3.52 dB over 900 frames -> results/demo/demo_x2_EdgeSR-P1.mp4
+== done ==
+| Method | Params | GFLOPs | Set5 | Set14 | B100 | Urban100 | 720p 1 thr (ms) | 720p 4 thr (ms) |
+|---|---|---|---|---|---|---|---|---|
+| Bicubic | - | - | 33.69 / 0.9307 | 30.33 / 0.8702 | 29.56 / 0.8437 | 26.88 / 0.8408 | 94.0 / 95.3 | 94.0 / 95.1 |
+| FSRCNN | 24.7K | 3.19 | 35.15 / 0.9446 | 31.49 / 0.8970 | 30.61 / 0.8786 | 27.97 / 0.8698 | 557.6 / 593.4 | 222.6 / 323.9 |
+| EdgeSR-P0 | 24.2K | 3.14 | 37.10 / 0.9573 | 32.74 / 0.9101 | 31.56 / 0.8919 | 30.02 / 0.9044 | 268.4 / 279.5 | 115.7 / 127.5 |
+| EdgeSR-P1 | 24.2K | 3.14 | 37.03 / 0.9569 | 32.70 / 0.9096 | 31.51 / 0.8911 | 29.87 / 0.9022 | 267.0 / 280.7 | 114.8 / 154.4 |
+
+x2; PSNR (dB) / SSIM on Y, border 2 shaved, float path; latency = model only, median / p95 ms, batch 1, FP32, 720p output; GFLOPs at LR 256x256
+| Method | Params | GFLOPs | Set5 | Set14 | B100 | Urban100 | 720p 1 thr (ms) | 720p 4 thr (ms) |
+|---|---|---|---|---|---|---|---|---|
+| Bicubic | - | - | 28.43 / 0.8114 | 26.09 / 0.7051 | 25.96 / 0.6681 | 23.14 / 0.6583 | 82.6 / 83.8 | 78.6 / 84.6 |
+| FSRCNN | 24.7K | 3.19 | 29.35 / 0.8324 | 26.70 / 0.7321 | 26.44 / 0.6967 | 23.67 / 0.6857 | 112.4 / 117.4 | 48.3 / 53.5 |
+| FSRCNN-B2 | 31.9K | 4.13 | 29.55 / 0.8389 | 26.84 / 0.7358 | 26.52 / 0.6992 | 23.76 / 0.6907 | 144.7 / 151.3 | 60.9 / 68.1 |
+| FSRCNN (Y) | 12.8K | - | 29.72 / 0.8441 | 26.95 / 0.7385 | 26.56 / 0.7007 | 23.83 / 0.6936 | - | - |
+| EdgeSR-P0 | 32.0K | 4.16 | 30.82 / 0.8730 | 27.77 / 0.7615 | 27.03 / 0.7175 | 24.71 / 0.7350 | 94.5 / 98.0 | 39.6 / 43.6 |
+| EdgeSR-P1 | 32.0K | 4.16 | 30.77 / 0.8718 | 27.73 / 0.7601 | 27.00 / 0.7165 | 24.63 / 0.7315 | 93.8 / 95.1 | 39.9 / 44.6 |
+
+x4; PSNR (dB) / SSIM on Y, border 4 shaved, float path; latency = model only, median / p95 ms, batch 1, FP32, 720p output; GFLOPs at LR 256x256
